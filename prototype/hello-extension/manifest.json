@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Worth The Watch (prototype)",
+  "version": "0.0.1",
+  "description": "Throwaway prototype: checks that a content script loads on Netflix, Prime Video and Disney+.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.netflix.com/*",
+        "https://*.primevideo.com/*",
+        "https://*.disneyplus.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
