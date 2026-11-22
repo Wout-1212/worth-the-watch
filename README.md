@@ -35,6 +35,8 @@ pnpm dev         # dev build in .output/chrome-mv3-dev, rebuilds on save
 
 Chrome: same steps via `chrome://extensions`. WXT doesn't auto-launch a browser (`webExt.disabled` in `wxt.config.ts`).
 
+**Changes not showing up?** WXT rebuilds on save, but the browser doesn't always reload the extension by itself. Click **reload** (↻) on the extension's card in `opera://extensions`, then reload the streaming tab. Content-script changes always need this.
+
 | Script | What it does |
 |---|---|
 | `pnpm dev` | Dev build with reload |
