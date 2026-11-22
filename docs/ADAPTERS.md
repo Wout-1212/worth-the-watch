@@ -52,6 +52,8 @@ Wrong matches found by reviewing every result, and the rule that now prevents th
 | The Battle of Britain | 1943 documentary (1,135 votes) | same as Harry Potter |
 | JUJUTSU KAISEN: … - The Movie | the TV series | don't drop a subtitle that mentions movie/film/special |
 
+**Live on Prime** (2026-11-22, the dev-mode summary in the console): **130 tiles looked up: 120 rated (92%), 5 `IMDb ?`, 5 no match.** The 10 without a rating were all justified: same-named films without a year (Absolution, The Order), a shortened title (Ballerina: From the World of John Wick), weak guesses (Lil Kleine: Geen Rem, Mission: Impossible - Dead Reckoning), and new or small titles IMDb doesn't have with ≥ 10 votes. Since then an `IMDb ?` badge searches IMDb for the site's title (not for the guess) and hides guesses with confidence < 0.3.
+
 Still at risk: **Cash Truck** → the 2004 film, but in some countries *Wrath of Man* (2021) is released as "Cash Truck". No year in the page data for that tile. IMDb alternative titles (AKAs) for BE/NL/FR/DE would make *Wrath of Man* a candidate (and the most-voted), so AKAs matter for Prime even with an English profile. **Dune** → 2021 (5.7× the votes of the 1984 film): right in practice, but decided by votes alone.
 
 ## Disney+ · Netflix

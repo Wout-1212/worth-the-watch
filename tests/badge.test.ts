@@ -55,6 +55,24 @@ describe('badgeView', () => {
     expect(view.href).toBe('https://www.imdb.com/find/?q=Interstellar&s=tt');
   });
 
+  it('searches IMDb for the site’s title, not for our guess', () => {
+    const view = badgeView(
+      { ...rated, state: 'uncertain', confidence: 0.5 } as TileLookup,
+      options,
+      'Mission: Impossible - Dead Reckoning',
+    );
+    expect(view.href).toBe(
+      'https://www.imdb.com/find/?q=Mission%3A%20Impossible%20-%20Dead%20Reckoning&s=tt',
+    );
+  });
+
+  it('hides a weak guess from the tooltip', () => {
+    const weak = { ...rated, state: 'uncertain', confidence: 0.2 } as TileLookup;
+    expect(badgeView(weak, options).tooltip).toBe('badgeTooltipNoReliableMatch()');
+    const fair = { ...rated, state: 'uncertain', confidence: 0.5 } as TileLookup;
+    expect(badgeView(fair, options).tooltip).toContain('badgeTooltipUncertain(Interstellar');
+  });
+
   it('shows nothing when there is no match or no data', () => {
     expect(badgeView({ key: 'k', state: 'none' }, options).variant).toBe('hidden');
     expect(badgeView({ key: 'k', state: 'noData' }, options).variant).toBe('hidden');

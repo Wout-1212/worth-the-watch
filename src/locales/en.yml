@@ -42,6 +42,7 @@ badgeTooltipRated: '$1 ($2) · IMDb $3/10 from $4 votes · click to open IMDb'
 badgeTooltipLowVotes: '$1 ($2) · IMDb $3/10 from only $4 votes · click to open IMDb'
 # $1 best-guess title, $2 year, $3 its rating
 badgeTooltipUncertain: 'Not sure which title this is. Best guess: $1 ($2), IMDb $3/10. Click to search IMDb.'
+badgeTooltipNoReliableMatch: No reliable IMDb match. Click to search IMDb.
 
 popupDatasetMissing: IMDb data not downloaded yet.
 popupDatasetBuilding: 'Building IMDb data… $1%'

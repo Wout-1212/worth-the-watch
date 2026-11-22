@@ -39,6 +39,7 @@ badgeUncertain: IMDb ?
 badgeTooltipRated: '$1 ($2) · IMDb $3/10 uit $4 stemmen · klik om IMDb te openen'
 badgeTooltipLowVotes: '$1 ($2) · IMDb $3/10 uit slechts $4 stemmen · klik om IMDb te openen'
 badgeTooltipUncertain: 'Niet zeker welke titel dit is. Beste gok: $1 ($2), IMDb $3/10. Klik om op IMDb te zoeken.'
+badgeTooltipNoReliableMatch: Geen betrouwbare match op IMDb. Klik om op IMDb te zoeken.
 
 popupDatasetMissing: IMDb-gegevens nog niet gedownload.
 popupDatasetBuilding: 'IMDb-gegevens opbouwen… $1%'

@@ -35,7 +35,7 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     lookup: (queries) => sendMessage('tiles:lookup', queries),
     render: (tile, result) => {
       const anchor = adapter.badgeAnchor?.(tile) ?? tile.element;
-      renderBadge(anchor, badgeView(result, badgeOptions), adapter.badgePosition);
+      renderBadge(anchor, badgeView(result, badgeOptions, tile.title), adapter.badgePosition);
       unrated?.add(tile, result);
     },
   });

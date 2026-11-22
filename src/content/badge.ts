@@ -21,7 +21,17 @@ export interface BadgeView {
 }
 
 export type BadgeMessage =
-  'badgeUncertain' | 'badgeTooltipRated' | 'badgeTooltipLowVotes' | 'badgeTooltipUncertain';
+  | 'badgeUncertain'
+  | 'badgeTooltipRated'
+  | 'badgeTooltipLowVotes'
+  | 'badgeTooltipUncertain'
+  | 'badgeTooltipNoReliableMatch';
+
+/**
+ * Below this, the best guess is noise ("Mission: Impossible - Dead Reckoning"
+ * -> "Mission (2001)", 52 votes, seen live) and isn't shown in the tooltip.
+ */
+const WEAK_GUESS = 0.3;
 
 export interface BadgeOptions {
   /** Ratings with fewer votes are shown greyed out (setting). */
@@ -34,7 +44,15 @@ export interface BadgeOptions {
 
 const IMDB = 'https://www.imdb.com';
 
-export function badgeView(result: TileLookup, { minVotes, locale, t }: BadgeOptions): BadgeView {
+/**
+ * @param siteTitle The title as the streaming site shows it: an uncertain
+ *   badge searches IMDb for that, not for our (possibly wrong) guess.
+ */
+export function badgeView(
+  result: TileLookup,
+  { minVotes, locale, t }: BadgeOptions,
+  siteTitle?: string,
+): BadgeView {
   if (result.state !== 'rated' && result.state !== 'uncertain') {
     return { variant: 'hidden', label: '', votes: '', tooltip: '', href: null };
   }
@@ -51,12 +69,16 @@ export function badgeView(result: TileLookup, { minVotes, locale, t }: BadgeOpti
   const year = m.year ? String(m.year) : '?';
 
   if (result.state === 'uncertain') {
+    const search = siteTitle || m.title;
     return {
       variant: 'uncertain',
       label: t('badgeUncertain'),
       votes: '',
-      tooltip: t('badgeTooltipUncertain', [m.title, year, rating]),
-      href: `${IMDB}/find/?q=${encodeURIComponent(m.title)}&s=tt`,
+      tooltip:
+        result.confidence < WEAK_GUESS
+          ? t('badgeTooltipNoReliableMatch')
+          : t('badgeTooltipUncertain', [m.title, year, rating]),
+      href: `${IMDB}/find/?q=${encodeURIComponent(search)}&s=tt`,
     };
   }
   const low = m.votes < minVotes;
