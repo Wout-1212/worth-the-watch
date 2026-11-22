@@ -514,6 +514,19 @@ The full dumps are ~280 MB → first-run friction. Plan:
    | Grouped by id range (~45 titles/record) | 38,847 | 20 s | 0.69 ms |
 
    Conclusions: the cost is **per record** (~0.1 ms) plus per byte; relaxed durability doesn't help; lookups are fast in every layout. Fewer, bigger records + filtering is the way. Re-measure the real build (progress UI shows timings). GX Control (Opera GX's CPU/RAM limiter) may slow builds; mention in troubleshooting.
+
+   **Real files, measured in Node** (2026-11-22, `WTW_REAL_DATA=1 pnpm test dataset-real`, `DATASET_MIN_VOTES = 10`):
+
+   | | |
+   |---|---|
+   | Ratings rows / kept (≥10 votes) | 1,735,239 / 1,444,067 (most are episodes) |
+   | Basics rows read | 12,991,057 |
+   | **Titles kept** (films, series, specials, direct-to-video; no episodes/adult; shorts ≥100 votes) | **572,346** (125,728 series) |
+   | Records to write | 573 title chunks + 584 index chunks (583,992 normalised keys) |
+   | Time (download + parse) | ratings ~5 s, basics ~40 s, building chunks ~10 s |
+   | Live memory | 206 MB (was 1.1 GB before copying kept strings out of the network chunks; see `detach()` in `src/dataset/collect.ts`) |
+
+   **The IMDb host permission is required, not optional:** `datasets.imdbws.com` sends no CORS headers, so only an extension context with `host_permissions` for it may download the files.
 6. Show download/build progress; handle failures and interrupted downloads (retry, resume where possible).
    - **A/B stores** (from Lwolf12, §6.2): build into the inactive store, then flip a single pointer, so lookups never see a half-built DB and a cancelled build changes nothing.
    - **Two refresh speeds:** a weekly ratings-only pass over `title.ratings.tsv.gz` (~9 MB) updating a separate `tconst → {rating, votes}` store, and a full rebuild (~280 MB) only monthly.
