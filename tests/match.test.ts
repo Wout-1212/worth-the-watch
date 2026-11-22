@@ -152,25 +152,41 @@ describe('matchTitle', () => {
     expect(r.confident).toBe(true);
   });
 
-  it('accepts a season year within the run of a series, not outside it', async () => {
+  it('accepts a season year within the run of a series', async () => {
     const inRun = await matchTitle(
       { title: 'Jack Ryan', altTitles: [], type: 'series', year: 2023 },
       DB,
     );
+    expect(inRun).toMatchObject({ confident: true });
     expect(inRun.entry?.id).toBe(100);
-    const before = await matchTitle(
-      { title: 'Jack Ryan', altTitles: [], type: 'series', year: 2010 },
-      DB,
-    );
-    expect(before.entry).toBeNull();
   });
 
-  it('rejects a film whose year is off by more than one', async () => {
+  it('falls back to "uncertain" when the site’s year rules out every candidate', async () => {
+    // Real case: Prime's data said 1905 for a series that started in 2018.
+    const r = await matchTitle(
+      { title: 'Jack Ryan', altTitles: [], type: 'series', year: 1905 },
+      DB,
+    );
+    expect(r.entry?.id).toBe(100);
+    expect(r.confident).toBe(false);
+    expect(r.reason).toContain('year differs (site says 1905)');
+  });
+
+  it('does not trust a film whose year is off by more than one', async () => {
     const r = await matchTitle(
       { title: 'Interstellar', altTitles: [], type: 'movie', year: 2020 },
       DB,
     );
-    expect(r.entry).toBeNull();
+    expect(r.confident).toBe(false);
+    expect(r.reason).toContain('year differs');
+  });
+
+  it('prefers a candidate that fits the year over the fallback', async () => {
+    const r = await matchTitle(
+      { title: 'The Office', altTitles: [], type: 'series', year: 2001 },
+      DB,
+    );
+    expect(r.reason).not.toContain('year differs');
   });
 
   it('returns no entry when nothing matches', async () => {

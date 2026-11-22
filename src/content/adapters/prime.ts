@@ -31,6 +31,8 @@ const ENTITY_TYPES: Record<string, TileInfo['type']> = {
 
 const DETAIL_ID = /\/detail\/([A-Z0-9]{10,})/i;
 
+const MIN_PLAUSIBLE_YEAR = 1910;
+
 /** Parsed page data per script element: re-read only when the script changes (SPA navigation). */
 let yearsCache: { script: Element; length: number; years: Map<string, number> } | null = null;
 
@@ -50,7 +52,9 @@ function pageYears(root: ParentNode): Map<string, number> {
       const obj = node as { releaseYear?: unknown; link?: { url?: unknown } };
       const year = Number(obj.releaseYear);
       const id = typeof obj.link?.url === 'string' ? DETAIL_ID.exec(obj.link.url)?.[1] : undefined;
-      if (id && year >= 1880 && year <= 2100) years.set(id, year);
+      // Prime's data has placeholder years (1905 for a 2018 series, seen live
+      // 2026-11-22): ignore anything that early. A year is only a hint.
+      if (id && year >= MIN_PLAUSIBLE_YEAR && year <= 2100) years.set(id, year);
       for (const value of Object.values(node)) walk(value, depth + 1);
     };
     walk(JSON.parse(text), 0);

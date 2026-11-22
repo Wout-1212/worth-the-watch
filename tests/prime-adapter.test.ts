@@ -162,4 +162,14 @@ describe('page data without the expected shape', () => {
     expect(tiles).toHaveLength(1);
     expect(tiles[0]!.year).toBeUndefined();
   });
+
+  it('ignores placeholder years (Prime said 1905 for a 2018 series)', () => {
+    const html = `<article data-testid="card" data-card-title="Tom Clancy's Jack Ryan - Season 1" data-card-entity-type="TV Show">
+      <a href="/detail/0ONGKHWBI6Y2CABWUR56DP08PM/"></a></article>
+      <script id="dv-web-page-hydration-data" type="application/json">
+        {"items":[{"link":{"url":"/detail/0ONGKHWBI6Y2CABWUR56DP08PM"},"releaseYear":"1905"}]}
+      </script>`;
+    const [tile] = primeAdapter.findTiles(new DOMParser().parseFromString(html, 'text/html'));
+    expect(tile!.year).toBeUndefined();
+  });
 });

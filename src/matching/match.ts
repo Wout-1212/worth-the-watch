@@ -125,7 +125,43 @@ function confidenceAmong(sorted: TitleEntry[]): { confidence: number; reason: st
   return { confidence: 0.4, reason: `only ${ratio.toFixed(1)}× the votes of the next` };
 }
 
+const NO_MATCH: MatchResult = {
+  entry: null,
+  confidence: 0,
+  confident: false,
+  method: null,
+  titleMatched: null,
+  candidates: 0,
+  reason: 'no IMDb title with this name',
+};
+
+/**
+ * When the site's year rules out every candidate, the year itself may be
+ * wrong (Prime's data gave a 2018 series the year 1905) or the site means a
+ * title IMDb knows under another name ("Cash Truck" = Wrath of Man, 2021).
+ * Then the best name match is still worth showing, but only as `IMDb ?`.
+ */
+const YEAR_MISMATCH_CAP = 0.5;
+
 export async function matchTitle(query: MatchQuery, lookups: MatchLookups): Promise<MatchResult> {
+  const result = await matchVariants(query, lookups);
+  if (result || !query.year) return result ?? NO_MATCH;
+
+  const withoutYear = await matchVariants({ ...query, year: undefined }, lookups);
+  if (!withoutYear) return NO_MATCH;
+  const confidence = Math.min(withoutYear.confidence, YEAR_MISMATCH_CAP);
+  return {
+    ...withoutYear,
+    confidence,
+    confident: false,
+    reason: `${withoutYear.reason}; year differs (site says ${query.year})`,
+  };
+}
+
+async function matchVariants(
+  query: MatchQuery,
+  lookups: MatchLookups,
+): Promise<MatchResult | null> {
   for (const variant of variantsOf(query)) {
     const ids = await lookups.idsByTitle(normalizeTitle(variant.text));
     if (!ids.length) continue;
@@ -160,13 +196,5 @@ export async function matchTitle(query: MatchQuery, lookups: MatchLookups): Prom
       reason: reasons.join('; '),
     };
   }
-  return {
-    entry: null,
-    confidence: 0,
-    confident: false,
-    method: null,
-    titleMatched: null,
-    candidates: 0,
-    reason: 'no IMDb title with this name',
-  };
+  return null;
 }
