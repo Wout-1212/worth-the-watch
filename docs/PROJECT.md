@@ -796,7 +796,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [x] Prime adapter: detect tiles, extract Prime id + title + type + season + progress (`docs/ADAPTERS.md`); page watcher for rows that load while scrolling still to do
 - [x] Matcher with confidence, diagnostics, `IMDb ?` fallback (`src/matching/match.ts`): title variants (alt title, part before `:`, credit prefix, leading "The") at lower confidence; type and year filters (series: year within the run); vote-ratio confidence; low-vote guards. On 335 real Prime tiles: **301 confident, 16 `IMDb ?`, 18 none**; every confident result reviewed, wrong ones turned into rules (`docs/ADAPTERS.md`)
 - [x] Background lookup (`tiles:lookup`, in-memory cache per dataset) + page watcher (MutationObserver, IntersectionObserver, batching, one query per title) — *persistent per-service-id cache comes with the user DB (V1.1, match corrections)*
-- [x] Badge: rating + compact votes in a shadow root on the artwork; greyed below min votes; `IMDb ?` when uncertain; click → IMDb page / IMDb search, without opening the tile — *awaiting first live check on Prime*
+- [x] Badge: rating + compact votes in a shadow root on the artwork; greyed below min votes; `IMDb ?` when uncertain; click → IMDb page / IMDb search, without opening the tile — **live on Prime (2026-11-22): rating on ~95% of tiles**; badge moved top-left (Prime labels are top-right)
 - [ ] Hover card: title, year, type, genres, runtime, votes, status buttons
 - [ ] Manual statuses (Watching / Watched / Not interested), dim / ✓ tiles
 - [ ] Minimal settings: min votes, dim watched on/off, mode (ratings only / ratings + tracking)
