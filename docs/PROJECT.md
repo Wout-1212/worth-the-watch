@@ -789,11 +789,11 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [ ] Sketch badge, popup and dashboard
 
 **V1.0 — Prime Video ratings + watched (week 1–2)**
-- [ ] Save Prime HTML fixtures (home, a row, search, detail page) for adapter tests
+- [x] Fixture cleaner (`pnpm fixture:clean`) + cleaned Prime home page; *still to save: category, search, detail page*
 - [x] IMDb dataset download + IndexedDB build in offscreen worker, with progress, cancel and manual retry (dashboard card) — **first real run in Opera GX: 572,346 titles in 24 s** (2026-11-22); automatic weekly refresh + retry later
 - [ ] Schema v1 with separate IMDb / user stores (IMDb DB done: `wtw-imdb`; user DB comes with watched status)
-- [ ] Prime adapter: detect tiles, extract ASIN + title (+ type/year where shown)
-- [ ] Matcher with confidence, diagnostics, `IMDb ?` fallback
+- [x] Prime adapter: detect tiles, extract Prime id + title + type + season + progress (`docs/ADAPTERS.md`); page watcher for rows that load while scrolling still to do
+- [ ] Matcher with confidence, diagnostics, `IMDb ?` fallback. Input from the Prime fixture (90% have a candidate, 81/253 ambiguous): title variants (part before `:`, credit prefix "X Y's", leading "The") at lower confidence; tiles have **no year** → votes + Wikidata/Prime id + expanded card year to disambiguate
 - [ ] Badge: rating + votes, click → IMDb page
 - [ ] Hover card: title, year, type, genres, runtime, votes, status buttons
 - [ ] Manual statuses (Watching / Watched / Not interested), dim / ✓ tiles

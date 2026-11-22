@@ -1,12 +1,21 @@
 // @vitest-environment node
 // (happy-dom applies browser CORS rules, and datasets.imdbws.com sends no CORS
 // headers; the extension may fetch it only thanks to its host permission.)
+import { readFileSync } from 'node:fs';
+import { Window } from 'happy-dom';
 import { describe, expect, it } from 'vitest';
-import { buildIndexChunks, buildTitleChunks } from '@/dataset/chunks';
+import { primeAdapter } from '@/content/adapters/prime';
+import {
+  buildIndexChunks,
+  buildTitleChunks,
+  findInIndexChunk,
+  type IndexChunk,
+} from '@/dataset/chunks';
 import { collectRatings, collectTitles } from '@/dataset/collect';
 import { IMDB_DATASET_HOST, IMDB_FILES } from '@/dataset/imdb-files';
 import { gunzipToText, lineBatches } from '@/dataset/lines';
-import { kindOf } from '@/dataset/model';
+import { kindOf, type TitleEntry } from '@/dataset/model';
+import { normalizeTitle } from '@/shared/normalize';
 
 /**
  * Opt-in measurement on IMDb's real files (~210 MB download):
@@ -23,6 +32,10 @@ async function download(file: string) {
 }
 
 describe.skipIf(!enabled)('real IMDb dataset', () => {
+  // Shared with the match-rate test below.
+  let index: IndexChunk[] = [];
+  const byId = new Map<number, TitleEntry>();
+
   it('collects, filters and chunks the real files', { timeout: 15 * 60_000 }, async () => {
     const t0 = performance.now();
     const { ratings, stats: rStats } = await collectRatings(await download(IMDB_FILES.ratings));
@@ -63,5 +76,62 @@ describe.skipIf(!enabled)('real IMDb dataset', () => {
 
     expect(tStats.kept).toBeGreaterThan(100_000);
     expect(titles.find((t) => t.id === 903747)?.primaryTitle).toBe('Breaking Bad');
+
+    index = indexChunks;
+    for (const t of titles) byId.set(t.id, t);
+  });
+
+  it('measures how many saved Prime tiles find an IMDb candidate', () => {
+    // Plain exact lookup on the normalised title: the starting point for the matcher.
+    const lookup = (title: string): number[] => {
+      const key = normalizeTitle(title);
+      let lo = 0;
+      let hi = index.length - 1;
+      let at = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >>> 1;
+        if (index[mid]!.k <= key) {
+          at = mid;
+          lo = mid + 1;
+        } else hi = mid - 1;
+      }
+      return at < 0 ? [] : findInIndexChunk(index[at]!, key);
+    };
+
+    const window = new Window();
+    const doc = new window.DOMParser().parseFromString(
+      readFileSync('tests/fixtures/prime/home.html', 'utf8'),
+      'text/html',
+    );
+    const tiles = primeAdapter.findTiles(doc as unknown as ParentNode);
+
+    let byTitle = 0;
+    let byAlt = 0;
+    let typeMatches = 0;
+    let ambiguous = 0;
+    const missing: string[] = [];
+    for (const tile of tiles) {
+      let ids = lookup(tile.title);
+      if (ids.length) byTitle++;
+      else {
+        ids = tile.altTitles.flatMap(lookup);
+        if (ids.length) byAlt++;
+        else missing.push(tile.rawTitle);
+      }
+      const sameType = ids.filter((id) => kindOf(byId.get(id)!.typeCode) === tile.type);
+      if (sameType.length) typeMatches++;
+      if (sameType.length > 1) ambiguous++;
+    }
+
+    console.table({
+      'Prime tiles': tiles.length,
+      'candidate via title': byTitle,
+      'candidate via alt title only': byAlt,
+      'no candidate': missing.length,
+      'candidate of the right type (movie/series)': typeMatches,
+      '  of which ambiguous (>1 same type)': ambiguous,
+    });
+    console.log('No candidate:\n  ' + missing.join('\n  '));
+    expect(byTitle + byAlt).toBeGreaterThan(tiles.length * 0.7);
   });
 });

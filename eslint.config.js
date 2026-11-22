@@ -29,7 +29,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['*.config.{js,ts}'],
+    files: ['*.config.{js,ts}', 'scripts/**'],
     languageOptions: {
       globals: { ...globals.node },
     },

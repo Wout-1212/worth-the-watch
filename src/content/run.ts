@@ -14,6 +14,21 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
   const tiles = adapter.findTiles(document);
   console.info(`[Worth The Watch] ${adapter.service}: loaded, ${tiles.length} tiles found`);
 
+  // Dev builds only (`pnpm dev`): show what the adapter read, to check it on the live site.
+  if (import.meta.env.DEV && tiles.length) {
+    console.table(
+      tiles.map((t) => ({
+        raw: t.rawTitle,
+        title: t.title,
+        alt: t.altTitles.join(' | '),
+        type: t.type,
+        season: t.season ?? '',
+        progress: t.progress?.toFixed(1) ?? '',
+        id: t.serviceId ?? '(none)',
+      })),
+    );
+  }
+
   ctx.onInvalidated(() => {
     console.info(`[Worth The Watch] ${adapter.service}: extension reloaded, stopping`);
   });

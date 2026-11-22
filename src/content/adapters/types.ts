@@ -7,13 +7,22 @@
 export type ServiceId = 'netflix' | 'prime' | 'disney';
 
 export interface TileInfo {
-  /** Element the badge attaches to. */
+  /** The tile's root element. */
   element: HTMLElement;
-  /** The service's own id (Netflix video id, Prime ASIN, …). Best match key. */
+  /** The service's own id for the title (Prime detail id, Netflix video id, …). Best match key. */
   serviceId?: string;
+  /** Cleaned title to match on ("Reacher" for "Reacher - Season 4"). */
   title: string;
+  /** Other spellings worth trying, in order (lower confidence than `title`). */
+  altTitles: string[];
+  /** The title exactly as the site shows it, for match diagnostics. */
+  rawTitle: string;
   year?: number;
   type?: 'movie' | 'series';
+  /** Season number when the tile is for one season of a series. */
+  season?: number;
+  /** 0–100 when the tile shows a "continue watching" progress bar. */
+  progress?: number;
 }
 
 export interface SiteAdapter {
