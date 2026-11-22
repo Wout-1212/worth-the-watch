@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>WTW spike: offscreen + worker</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; font-size: 14px; }
+      body { max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
+      button { font: inherit; padding: 0.45rem 0.9rem; margin-right: 0.5rem; cursor: pointer; }
+      table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+      th, td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid #8884; vertical-align: top; }
+      td:first-child { white-space: nowrap; font-weight: 600; }
+      .ok { color: #16a34a; } .fail { color: #dc2626; } .progress { color: #ca8a04; }
+      code { font-size: 12px; word-break: break-all; }
+    </style>
+  </head>
+  <body>
+    <h1>Offscreen + worker spike</h1>
+    <p>
+      Downloads IMDb's <code>title.ratings.tsv.gz</code> (~8 MB), unzips and parses it in a Web Worker inside an
+      offscreen document, and stores ~1.6M rows in IndexedDB. Keep this tab open while it runs.
+    </p>
+    <p><strong>Browser:</strong> <code id="ua"></code></p>
+    <button id="run">Run test</button>
+    <button id="bench">Run write benchmark</button>
+    <button id="cleanup">Clean up</button>
+    <button id="copy">Copy results</button>
+    <table>
+      <thead><tr><th>Step</th><th>Status</th><th>Detail</th></tr></thead>
+      <tbody id="results"></tbody>
+    </table>
+    <script src="spike.js"></script>
+  </body>
+</html>

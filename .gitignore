@@ -34,3 +34,7 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Raw page snapshots may contain personal data (profile name, email, tokens).
+# Only cleaned fixtures (outside raw/) are committed.
+tests/fixtures/**/raw/

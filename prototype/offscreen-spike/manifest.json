@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "WTW spike: offscreen + worker",
+  "version": "0.0.1",
+  "description": "Throwaway test: does this browser support an offscreen document running a Web Worker that streams and stores the IMDb ratings file?",
+  "permissions": ["offscreen", "storage", "unlimitedStorage"],
+  "host_permissions": ["https://datasets.imdbws.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open the offscreen spike"
+  }
+}

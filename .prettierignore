@@ -6,3 +6,6 @@ prototype/
 
 # Markdown is written by hand; Prettier would realign every table in the docs.
 *.md
+
+# Saved page snapshots: test data, not source code.
+tests/fixtures/

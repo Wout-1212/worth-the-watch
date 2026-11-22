@@ -438,10 +438,13 @@ Local-first, modelled on the Lwolf12 structure, extended with watched tracking.
 
 ```ts
 // IMDb data (rebuilt from datasets.imdbws.com — may be wiped and rebuilt at any time)
+// Stored as SORTED CHUNKS (~1,000 entries per record), not one record per title:
+// per-record writes are the bottleneck (§7.4 benchmark). Logical shape per entry:
 titles:   { tconst, type, primaryTitle, originalTitle, startYear, endYear, runtimeMinutes, genres }
-idMap:    { key: `${service}:${serviceId}`, tconst }   // Wikidata bulk mapping, also rebuildable
-akas:     { tconst, title, region }          // keep only BE, NL, FR, US, GB + original
 ratings:  { tconst, averageRating, numVotes }
+titleIndex: { normalisedTitle → tconst[] }   // chunked by normalised title
+idMap:    { key: `${service}:${serviceId}`, tconst }   // Wikidata bulk mapping, also rebuildable
+akas:     { tconst, title, region }          // later; keep only BE, NL, FR, US, GB + original
 
 // User data (NEVER touched by a dataset rebuild)
 matches: {
@@ -499,6 +502,18 @@ The full dumps are ~280 MB → first-run friction. Plan:
 3. Keep title, aliases (selected regions), year, type and rating.
 4. Build indexes for the matching queries (normalised title → tconst).
 5. Download, parse and build in a worker (offscreen document), streaming the `.tsv.gz` rather than loading it all in memory.
+   - **Storage layout: sorted chunks** (decided after the benchmark below). Sort entries by key (tconst number, or normalised title for the index), store ~1,000 per record as typed arrays / packed arrays, keyed by the chunk's first key. Lookup = "last chunk with first key ≤ wanted key" (one IndexedDB query, `Dexie: where(key).belowOrEqual(x).reverse().first()`) + binary search inside the chunk. Cache recently used chunks in memory.
+
+   **Write benchmark** (Opera GX 139, `title.ratings.tsv.gz`, 1,735,239 rows; parse ≈ 1 s in every run):
+
+   | Layout | Records | Write time | Lookup |
+   |---|---|---|---|
+   | 1 record/title, objects, default durability | 1,735,239 | 131 s | — |
+   | 1 record/title, small arrays, relaxed durability | 1,735,239 | 154 s | 0.39 ms |
+   | 1 record/title, only ≥25 votes | 903,628 | 84 s | — |
+   | Grouped by id range (~45 titles/record) | 38,847 | 20 s | 0.69 ms |
+
+   Conclusions: the cost is **per record** (~0.1 ms) plus per byte; relaxed durability doesn't help; lookups are fast in every layout. Fewer, bigger records + filtering is the way. Re-measure the real build (progress UI shows timings). GX Control (Opera GX's CPU/RAM limiter) may slow builds; mention in troubleshooting.
 6. Show download/build progress; handle failures and interrupted downloads (retry, resume where possible).
    - **A/B stores** (from Lwolf12, §6.2): build into the inactive store, then flip a single pointer, so lookups never see a half-built DB and a cancelled build changes nothing.
    - **Two refresh speeds:** a weekly ratings-only pass over `title.ratings.tsv.gz` (~9 MB) updating a separate `tconst → {rating, votes}` store, and a full rebuild (~280 MB) only monthly.
@@ -741,7 +756,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [ ] Create GitHub repo
 - [x] License: MIT (`LICENSE` added)
 - [x] Try WXT and plain Vite briefly, decide → WXT (§9.1)
-- [ ] Spike: Opera GX supports `offscreen` + worker
+- [x] Spike: Opera GX supports `offscreen` + worker — **pass** (2026-11-22, Opera GX 139 / Chromium 155, `prototype/offscreen-spike`): offscreen doc, worker, streaming fetch + gunzip, IndexedDB all work. But 1.7M one-record-per-row writes took **131 s** (parse < 1 s). Write benchmark → **sorted-chunk layout** (§7.4)
 - [x] Scaffold WXT + TS + Vue (popup, options), i18n en/nl — onboarding page comes with the dataset build
 - [ ] Load unpacked in Opera GX: `opera://extensions` → Developer mode → Load unpacked `.output/chrome-mv3-dev`
 - [x] ESLint, Prettier, Vitest, basic CI (`.github/workflows/ci.yml`)
