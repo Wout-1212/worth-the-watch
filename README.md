@@ -3,7 +3,7 @@
 IMDb ratings + watched status on Netflix, Prime Video and Disney+ tiles.
 Free, local-first, no account.
 
-> **Status:** project set up (V0). V1.0 (Netflix ratings + watched status) is next.
+> **Status:** project set up (V0). V1.0 (Prime Video ratings + watched status) is next; then Disney+, then Netflix.
 
 ## What it will do
 
@@ -31,7 +31,7 @@ pnpm dev         # dev build in .output/chrome-mv3-dev, rebuilds on save
 
 1. Go to `opera://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and select `.output/chrome-mv3-dev`.
-3. Open Netflix: the page console logs `[Worth The Watch] netflix: loaded…`.
+3. Open Prime Video (or Netflix): the page console logs `[Worth The Watch] prime: loaded…`.
 
 Chrome: same steps via `chrome://extensions`. WXT doesn't auto-launch a browser (`webExt.disabled` in `wxt.config.ts`).
 

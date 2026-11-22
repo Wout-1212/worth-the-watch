@@ -129,22 +129,22 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 ### V1 (first release)
 
 **Ratings**
-- IMDb rating + vote count badge on browse tiles (Netflix first, then Prime, then Disney+). **IMDb only**, from the local dataset; no API keys, nothing leaves the browser.
+- IMDb rating + vote count badge on browse tiles (**Prime Video first, then Disney+, then Netflix**, 2026-11-22). **IMDb only**, from the local dataset; no API keys, nothing leaves the browser.
 - `IMDb ?` for uncertain matches + manual match correction.
-- **Wikidata ID mapping:** one bulk download of Netflix ID → IMDb ID (and Disney+/Prime where Wikidata has them) to make matches exact where possible (§15.2).
+- **Wikidata ID mapping:** one bulk download of service ID → IMDb ID (Prime Video, Disney+, Netflix where Wikidata has them) to make matches exact where possible (§15.2).
 - **Hover card:** matched title, year, type, **genres, runtime**, votes (all from the IMDb dataset), link to IMDb, edit match, set status.
 - Minimum-votes threshold, optional colour scale.
 
 **Watched status**
 - Statuses: *none* · **Watching** · **Watched** · **Not interested**. Set manually from the tile/hover card.
-- **Automatic *Watching*** from the progress bar Netflix shows on "Continue Watching" tiles (read-only, no requests).
+- **Automatic *Watching*** from the progress bar on "Continue watching" tiles (read-only, no requests; verify per service, Prime first).
 - Watched / Not interested tiles dimmed and/or ✓ (setting).
-- Netflix viewing activity CSV import (preview, idempotent; §7.5).
+- **History import:** Prime Video's watch-history page, read while the user has it open (Prime has no export). Netflix viewing activity CSV import when the Netflix adapter is built (preview, idempotent; §7.5).
 - JSON export/import backup.
 
 **Viewer profiles** (streaming accounts are often shared)
 - Watched statuses are stored **per viewer profile** ("Who's watching?" in the popup, e.g. *Alex*, *Sam*). Matches and IMDb data are shared, as they aren't personal.
-- The Netflix CSV import goes into the selected viewer profile (Netflix exports per profile anyway).
+- History imports go into the selected viewer profile (Prime's history page and Netflix's CSV are per streaming profile anyway).
 - Later: auto-select the viewer profile from the active Netflix profile.
 
 **Two modes, one extension** (chosen on first run, changeable in settings)
@@ -510,9 +510,10 @@ The full dumps are ~280 MB → first-run friction. Plan:
 | Phase | Method | Notes |
 |---|---|---|
 | V1 | Manual toggle on tile/badge | Works on all services, zero risk |
-| V1 | Netflix viewing activity CSV import | Netflix → Account → Profile → Viewing activity → Download all. Parse `Title, Date`; series rows look like `Show: Season X: Episode`, with the season word localised (`Seizoen`, `Saison`, `Staffel`). Auto-detect the date format. Resolve `X: Y` (show or film?) against IMDb data. Idempotent, with a preview (matched / uncertain / unmatched) before writing. See jensb89 in §6.2. An imported row means "started", not necessarily "finished" |
+| V1 | Prime Video watch-history page reader | User opens Prime's watch history; the content script reads the listed titles (with ASINs/links) and offers an import preview. *Verify the page's URL and layout* |
+| V1 (with Netflix adapter) | Netflix viewing activity CSV import | Netflix → Account → Profile → Viewing activity → Download all. Parse `Title, Date`; series rows look like `Show: Season X: Episode`, with the season word localised (`Seizoen`, `Saison`, `Staffel`). Auto-detect the date format. Resolve `X: Y` (show or film?) against IMDb data. Idempotent, with a preview (matched / uncertain / unmatched) before writing. See jensb89 in §6.2. An imported row means "started", not necessarily "finished" |
 | V1 | Statuses: Watching / Watched / Not interested | Series with some seasons watched = Watching. Not interested dims like Watched |
-| V1 | Auto *Watching* from Netflix "Continue Watching" progress bars | Read-only DOM signal; never downgrades a manual status |
+| V1 | Auto *Watching* from "Continue watching" progress bars (Prime first, then the others) | Read-only DOM signal; never downgrades a manual status |
 | V2 | Auto: watch page + `<video>` progress ≥ 90% | All three use HTML5 `<video>`; read `currentTime / duration`. Seenr proves this works (92%). Get the playing title from `navigator.mediaSession.metadata` (selector-free, see AfterWatch in §6.2) |
 | V2 | Sync (import + optional push): Simkl or Trakt, decided at V2 | Simkl: PKCE, no secret in the extension. Trakt: check auth without a client secret. Respect `Retry-After` and rate limits (§15.1) |
 | Later | Simkl / IMDb list import | IMDb: user uploads their own ratings/watchlist CSV export (`Const` = `tconst`, exact match). Never scrape or ask for an IMDb password |
@@ -630,7 +631,8 @@ worth-the-watch/
 ├─ src/
 │  ├─ entrypoints/
 │  │  ├─ background.ts          # message router, alarms (dataset refresh)
-│  │  ├─ netflix.content.ts     # matches netflix.com → runs shared content code with the Netflix adapter
+│  │  ├─ prime.content.ts       # matches primevideo.com → runs shared content code with the Prime adapter
+│  │  ├─ netflix.content.ts     # same for netflix.com
 │  │  ├─ popup/                 # Vue: viewer profile, counts, dataset status, quick links
 │  │  ├─ options/               # Vue dashboard (vue-router): settings, history, import, backup, credits
 │  │  ├─ onboarding/            # Vue first-run page: mode choice, dataset build progress
@@ -677,7 +679,7 @@ worth-the-watch/
 └─ README.md
 ```
 
-Prime and Disney+ get their own `prime.content.ts` / `disney.content.ts` entrypoints when their adapters are built.
+Disney+ gets its own `disney.content.ts` entrypoint when its adapter is built.
 
 ### Adapter interface (the only per-site code)
 
@@ -721,10 +723,10 @@ Don't wait for all three services. Get the Netflix version working as early as p
 | Version | Scope | Priority |
 |---|---|---|
 | **V0 — Setup** | Repo, license, tooling decision (WXT vs Vite), sketches, verify IMDb terms | Essential |
-| **V1.0** | IMDb ratings + vote counts, `IMDb ?`, hover card (genres, runtime), manual statuses — **Netflix** | Essential |
-| **V1.1** | Netflix CSV import, manual match correction, JSON backup/export, Wikidata ID mapping, auto *Watching* | High |
-| **V1.2** | Prime Video adapter | High |
-| **V1.3** | Disney+ adapter | High |
+| **V1.0** | IMDb ratings + vote counts, `IMDb ?`, hover card (genres, runtime), manual statuses — **Prime Video** | Essential |
+| **V1.1** | Prime watch-history import, manual match correction, JSON backup/export, Wikidata ID mapping, auto *Watching* | High |
+| **V1.2** | Disney+ adapter | High |
+| **V1.3** | Netflix adapter + Netflix CSV import | High |
 | **V1.4** | Watchlist + configurable interface (full settings) | High |
 | **V1.5** | Statistics dashboard | Medium |
 | **V2.0** | Automatic watched tracking (playback) + episode progress | High |
@@ -746,10 +748,11 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [ ] Verify IMDb dataset terms
 - [ ] Sketch badge, popup and dashboard
 
-**V1.0 — Netflix ratings + watched (week 1–2)**
+**V1.0 — Prime Video ratings + watched (week 1–2)**
+- [ ] Save Prime HTML fixtures (home, a row, search, detail page) for adapter tests
 - [ ] IMDb dataset download + IndexedDB build in offscreen worker, with progress + retry
 - [ ] Schema v1 with separate IMDb / user stores
-- [ ] Netflix adapter: detect tiles, extract id + title
+- [ ] Prime adapter: detect tiles, extract ASIN + title (+ type/year where shown)
 - [ ] Matcher with confidence, diagnostics, `IMDb ?` fallback
 - [ ] Badge: rating + votes, click → IMDb page
 - [ ] Hover card: title, year, type, genres, runtime, votes, status buttons
@@ -761,15 +764,15 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [ ] **Use it for a week**, note issues
 
 **V1.1 — Data (week 3)**
-- [ ] Netflix CSV import
+- [ ] Prime watch-history page import (preview, idempotent)
 - [ ] Manual match correction (edit IMDb ID)
 - [ ] JSON export/import with validation + pre-import backup
-- [ ] Wikidata bulk ID mapping (verify Disney+/Prime property numbers)
-- [ ] Auto *Watching* from Netflix progress bars
+- [ ] Wikidata bulk ID mapping (verify Prime/Disney+ property numbers; Netflix = P1874)
+- [ ] Auto *Watching* from Prime "Continue watching" progress bars
 
-**V1.2 / V1.3 — Prime Video, Disney+ (weeks 4–5)**
-- [ ] Prime adapter (ASIN from links where possible) + fixtures/tests
+**V1.2 / V1.3 — Disney+, Netflix (weeks 4–5)**
 - [ ] Disney+ adapter (shadow DOM traversal or main-world fetch hook) + fixtures/tests
+- [ ] Netflix adapter (`data-uia` + `aria-label`) + Netflix CSV import
 
 **Publishing (when V1.3 is stable)**
 - [ ] README with screenshots, architecture diagram, demo video
@@ -813,7 +816,8 @@ Don't wait for all three services. Get the Netflix version working as early as p
 ## 14. Open decisions
 
 - [x] Name: **Worth The Watch** (repo `worth-the-watch`)
-- [x] V1 scope (2026-11-22): IMDb only; statuses Watching/Watched/Not interested; auto *Watching* from Netflix progress bars; genres + runtime on hover; Wikidata ID mapping. Sync service decided at V2
+- [x] V1 scope (2026-11-22): IMDb only; statuses Watching/Watched/Not interested; auto *Watching* from "Continue watching" progress bars; genres + runtime on hover; Wikidata ID mapping. Sync service decided at V2
+- [x] Service order (2026-11-22): **Prime Video → Disney+ → Netflix**
 - [x] Audience & context (2026-11-22): built for myself first, friends next, maybe public. No login required. One extension with two modes (ratings only / ratings + tracking). Watched data per viewer profile (streaming accounts are often shared). Localised titles later. JSON backup is enough for now. UI in English + Dutch. Chromecast/TV overlay: not possible
 - [ ] Check GitHub + Chrome Web Store for name conflicts before publishing
 - [x] Build tool: **WXT** 0.21, pinned, auto-imports off (§9.1)
@@ -851,7 +855,7 @@ Checked on 2026-11-22 against the providers' own pages where possible (marked *u
 | **Netflix viewing-activity CSV** | Watched import (V1.1) | Per Netflix profile. `Title, Date` only, no IDs; title and date formats are localised (see §6.2 jensb89) |
 | **Netflix public `/title/<id>` page** | Type hint (JSON-LD `Movie`/`TVSeries`), English title | Used by Lwolf12; one request per title, cached forever |
 | **Netflix tiles** | "Continue Watching" tiles show a progress bar | Read-only signal for an automatic *Watching* state, no extra requests |
-| **Prime Video** | Watch-history page exists, **no export** | Could be read by a content script while the user has that page open (later) |
+| **Prime Video** | Watch-history page exists, **no export** | V1.1: read by the content script while the user has that page open |
 | **Disney+** | **No history export** (only a GDPR data request) | Manual marking only |
 | **IMDb ratings/watchlist CSV export** (user downloads from imdb.com) | Watched import | `Const` column = `tconst` → exact match, no guessing. Never scrape IMDb or ask for a password |
 | **Letterboxd data export** (user downloads ZIP) | Watched import for films | Name + Year, no IMDb ID → title+year match (reliable for films). *Verify current file format* |

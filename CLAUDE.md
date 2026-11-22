@@ -18,7 +18,7 @@ The full brief is in `docs/PROJECT.md`. Read it before proposing architecture or
 
 1. Help decide the open items in `docs/PROJECT.md` §14 (build tooling: WXT vs plain Vite; license; badge design). Present trade-offs, let me choose.
 2. Once decided, scaffold the real project (`src/`, tooling, lint, tests) and update `README.md` and `docs/PROJECT.md` to reflect the decisions.
-3. Start with V1.0 for Netflix only (see roadmap).
+3. Start with V1.0 for **Prime Video** only (see roadmap). Order changed 2026-11-22: Prime Video → Disney+ → Netflix.
 
 ## Constraints and principles
 

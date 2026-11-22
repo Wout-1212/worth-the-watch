@@ -1,0 +1,9 @@
+# Keep LF line endings in the working copy on every OS, so Prettier and
+# .editorconfig (end_of_line = lf) agree with what git checks out.
+* text=auto eol=lf
+
+# Binary files: never touch.
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary
