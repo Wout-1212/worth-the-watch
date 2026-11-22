@@ -107,8 +107,25 @@ const CSS = `
   color: #fff; background: rgba(0, 0, 0, 0.78);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   cursor: pointer; white-space: nowrap; user-select: none;
+  transition: transform 150ms ease-out, box-shadow 150ms ease-out, background-color 150ms ease-out;
 }
-.badge:hover { background: rgba(0, 0, 0, 0.92); }
+/* Hover says "this is a link": lift, IMDb-yellow ring, and an arrow slides in. */
+.badge:hover {
+  background: rgba(0, 0, 0, 0.92);
+  transform: translateY(-1px) scale(1.06);
+  box-shadow: 0 0 0 1.5px #f5c518, 0 3px 8px rgba(0, 0, 0, 0.6);
+}
+.open {
+  display: inline-block; overflow: hidden;
+  max-width: 0; margin-left: -4px; opacity: 0;
+  color: #f5c518;
+  transition: max-width 150ms ease-out, margin-left 150ms ease-out, opacity 150ms ease-out;
+}
+.badge:hover .open { max-width: 1em; margin-left: 0; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .badge, .open { transition: none; }
+  .badge:hover { transform: none; }
+}
 .star { color: #f5c518; }
 .votes { color: #d4d4d8; font-weight: 500; }
 .lowVotes { color: #a1a1aa; }
@@ -158,7 +175,12 @@ function createHost(doc: Document): HTMLElement {
   label.className = 'label';
   const votes = doc.createElement('span');
   votes.className = 'votes';
-  badge.append(star, label, votes);
+  // Hidden until hover (CSS); decorative, the aria-label already describes the link.
+  const open = doc.createElement('span');
+  open.className = 'open';
+  open.setAttribute('aria-hidden', 'true');
+  open.textContent = '↗';
+  badge.append(star, label, votes, open);
   shadow.append(style, badge);
 
   for (const type of SWALLOWED) {
