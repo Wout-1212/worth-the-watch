@@ -58,40 +58,56 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
 }
 
 /**
- * Dev builds only: every tile that got no rating (IMDb ? or nothing), with
- * the reason, printed as one table a second after the last new one. Copy it
- * to see which titles fail and why.
+ * Dev builds only: a summary after every burst of lookups ("38 tiles looked
+ * up: 36 rated, 1 IMDb ?, 1 no match") and, when there are any, a table of
+ * the tiles without a rating with the reason. Copy it to see which titles
+ * fail and why. Tiles are only looked up near the screen: scroll to see more.
  */
 function unratedLog() {
-  const rows = new Map<string, Record<string, string | number>>();
+  const states = new Map<string, TileLookup['state']>(); // raw title -> state
+  const unrated = new Map<string, Record<string, string | number>>();
   let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const print = () => {
+    const count = (s: TileLookup['state']) => [...states.values()].filter((v) => v === s).length;
+    console.info(
+      `[Worth The Watch] ${states.size} tiles looked up: ${count('rated')} rated, ` +
+        `${count('uncertain')} IMDb ?, ${count('none')} no match` +
+        (count('noData')
+          ? `, ${count('noData')} without IMDb data (build it in the dashboard)`
+          : ''),
+    );
+    if (unrated.size) console.table([...unrated.values()]);
+  };
+
   return {
     add(tile: TileInfo, result: TileLookup) {
-      if (result.state === 'rated' || rows.has(tile.rawTitle)) return;
-      const guess = result.state === 'uncertain' ? result.match : null;
-      rows.set(tile.rawTitle, {
-        raw: tile.rawTitle,
-        searched: [tile.title, ...tile.altTitles].join(' | '),
-        type: tile.type ?? '',
-        year: tile.year ?? '',
-        state: result.state,
-        guess: guess ? `${guess.title} (${guess.year || '?'}) ${guess.tconst}` : '',
-        votes: guess?.votes ?? '',
-        reason: result.state === 'uncertain' ? result.reason : 'no IMDb title with this name',
-      });
+      if (states.get(tile.rawTitle) === result.state) return;
+      states.set(tile.rawTitle, result.state);
+      if (result.state === 'uncertain' || result.state === 'none') {
+        const guess = result.state === 'uncertain' ? result.match : null;
+        unrated.set(tile.rawTitle, {
+          raw: tile.rawTitle,
+          searched: [tile.title, ...tile.altTitles].join(' | '),
+          type: tile.type ?? '',
+          year: tile.year ?? '',
+          state: result.state,
+          guess: guess ? `${guess.title} (${guess.year || '?'}) ${guess.tconst}` : '',
+          votes: guess?.votes ?? '',
+          reason: guess ? result.reason : 'no IMDb title with this name',
+        });
+      }
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        console.info(`[Worth The Watch] ${rows.size} tiles without a rating so far:`);
-        console.table([...rows.values()]);
-      }, 1000);
+      timer = setTimeout(print, 1000);
     },
   };
 }
 
-/** Dev builds only (`pnpm dev`): what the adapter read, to check it on the live site. */
+/** Dev builds only (`pnpm dev`): what the adapter read, collapsed to keep the console readable. */
 function logTiles(adapter: SiteAdapter): void {
   const tiles = adapter.findTiles(document);
   if (!tiles.length) return;
+  console.groupCollapsed(`[Worth The Watch] ${tiles.length} tiles read (click to open)`);
   console.table(
     tiles.map((t) => ({
       raw: t.rawTitle,
@@ -104,4 +120,5 @@ function logTiles(adapter: SiteAdapter): void {
       id: t.serviceId ?? '(none)',
     })),
   );
+  console.groupEnd();
 }
