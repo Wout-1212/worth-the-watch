@@ -104,6 +104,8 @@ export const primeAdapter: SiteAdapter = {
   badgeAnchor(tile) {
     return tile.element.querySelector<HTMLElement>('[data-testid="packshot"]') ?? tile.element;
   },
+
+  observedAttributes: ['data-card-title', 'href'],
 };
 
 export interface ParsedTitle {

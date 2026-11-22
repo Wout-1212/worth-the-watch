@@ -33,4 +33,9 @@ export interface SiteAdapter {
   findTiles(root: ParentNode): TileInfo[];
   /** Optional custom badge placement; defaults to `tile.element`. */
   badgeAnchor?(tile: TileInfo): HTMLElement;
+  /**
+   * Attributes the site changes in place when it reuses a tile element for
+   * another title; the page watcher rescans when they change.
+   */
+  observedAttributes?: string[];
 }

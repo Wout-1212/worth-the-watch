@@ -36,6 +36,13 @@ datasetOutdated: This data was built by an older version of the extension. Updat
 # Exact wording required by IMDb's terms (docs/PROJECT.md §15.1).
 creditImdb: Information courtesy of IMDb (https://www.imdb.com). Used with permission.
 
+badgeUncertain: IMDb ?
+# $1 title, $2 year, $3 rating, $4 votes
+badgeTooltipRated: '$1 ($2) · IMDb $3/10 from $4 votes · click to open IMDb'
+badgeTooltipLowVotes: '$1 ($2) · IMDb $3/10 from only $4 votes · click to open IMDb'
+# $1 best-guess title, $2 year, $3 its rating
+badgeTooltipUncertain: 'Not sure which title this is. Best guess: $1 ($2), IMDb $3/10. Click to search IMDb.'
+
 popupDatasetMissing: IMDb data not downloaded yet.
 popupDatasetBuilding: 'Building IMDb data… $1%'
 popupDatasetReady: '$1 titles available'

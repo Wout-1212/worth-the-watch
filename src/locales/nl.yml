@@ -35,6 +35,11 @@ datasetOutdated: Deze gegevens zijn opgebouwd door een oudere versie van de exte
 # Exact wording required by IMDb's terms: do not translate.
 creditImdb: Information courtesy of IMDb (https://www.imdb.com). Used with permission.
 
+badgeUncertain: IMDb ?
+badgeTooltipRated: '$1 ($2) · IMDb $3/10 uit $4 stemmen · klik om IMDb te openen'
+badgeTooltipLowVotes: '$1 ($2) · IMDb $3/10 uit slechts $4 stemmen · klik om IMDb te openen'
+badgeTooltipUncertain: 'Niet zeker welke titel dit is. Beste gok: $1 ($2), IMDb $3/10. Klik om op IMDb te zoeken.'
+
 popupDatasetMissing: IMDb-gegevens nog niet gedownload.
 popupDatasetBuilding: 'IMDb-gegevens opbouwen… $1%'
 popupDatasetReady: '$1 titels beschikbaar'

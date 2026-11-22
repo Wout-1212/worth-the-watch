@@ -141,21 +141,29 @@ async function chunkFor<K extends number | string, C>(table: Table<C, K>, key: K
   return table.where('k').belowOrEqual(key).last();
 }
 
-/** Look up one title by IMDb id number (903747 for tt0903747). */
-export async function findTitle(id: number): Promise<TitleEntry | null> {
-  const info = await getDatasetInfo();
-  if (!info) return null;
-  const chunk = await chunkFor(imdbDb.titles(info.active), id);
+/** One title by IMDb id number (903747 for tt0903747), in a known slot. */
+export async function findTitleIn(slot: Slot, id: number): Promise<TitleEntry | null> {
+  const chunk = await chunkFor(imdbDb.titles(slot), id);
   return chunk ? findInTitleChunk(chunk, id) : null;
 }
 
-/** IMDb ids whose primary or original title normalises to `key`, most votes first. */
-export async function findIdsByTitle(normalizedKey: string): Promise<number[]> {
+/** IMDb ids whose primary or original title normalises to `key` (most votes first), in a known slot. */
+export async function findIdsByTitleIn(slot: Slot, normalizedKey: string): Promise<number[]> {
   if (!normalizedKey) return [];
-  const info = await getDatasetInfo();
-  if (!info) return [];
-  const chunk = await chunkFor(imdbDb.index(info.active), normalizedKey);
+  const chunk = await chunkFor(imdbDb.index(slot), normalizedKey);
   return chunk ? findInIndexChunk(chunk, normalizedKey) : [];
+}
+
+/** Look up one title in the active slot. For many lookups, read the slot once and use findTitleIn. */
+export async function findTitle(id: number): Promise<TitleEntry | null> {
+  const info = await getDatasetInfo();
+  return info ? findTitleIn(info.active, id) : null;
+}
+
+/** Title lookup in the active slot. For many lookups, use findIdsByTitleIn. */
+export async function findIdsByTitle(normalizedKey: string): Promise<number[]> {
+  const info = await getDatasetInfo();
+  return info ? findIdsByTitleIn(info.active, normalizedKey) : [];
 }
 
 /** "Delete database" in the dashboard: removes all IMDb data (not user data). */

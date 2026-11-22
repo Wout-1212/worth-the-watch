@@ -6,6 +6,7 @@ import {
   recoverInterruptedBuild,
   startBuild,
 } from '@/background/dataset-build';
+import { lookupTiles } from '@/background/lookup';
 import { onMessage } from '@/shared/messaging';
 
 // MV3 service worker. It is started on demand and stopped when idle, so it
@@ -16,6 +17,7 @@ export default defineBackground(() => {
   onMessage('dataset:start', () => startBuild());
   onMessage('dataset:cancel', () => cancelBuild());
   onMessage('build:event', ({ data }) => handleBuildEvent(data));
+  onMessage('tiles:lookup', ({ data }) => lookupTiles(data));
 
   browser.runtime.onInstalled.addListener(({ reason }) => {
     // First install: open the dashboard so the IMDb data can be downloaded.
