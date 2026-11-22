@@ -526,6 +526,8 @@ The full dumps are ~280 MB → first-run friction. Plan:
    | Time (download + parse) | ratings ~5 s, basics ~40 s, building chunks ~10 s |
    | Live memory | 206 MB (was 1.1 GB before copying kept strings out of the network chunks; see `detach()` in `src/dataset/collect.ts`) |
 
+   **Real build in the extension** (Opera GX 139, 2026-11-22): **572,346 titles in 24 s** total (download + parse + chunk + write), vs. 131 s for one-record-per-row in the spike.
+
    **The worker is a WXT unlisted script** (`src/entrypoints/dataset-worker.ts` → `/dataset-worker.js`), started with `runtime.getURL`. A `new Worker(new URL(…, import.meta.url))` breaks in `pnpm dev`, where page scripts come from the dev server (`localhost:3000`) and a Worker must have the page's own origin.
 
    **The IMDb host permission is required, not optional:** `datasets.imdbws.com` sends no CORS headers, so only an extension context with `host_permissions` for it may download the files.
@@ -788,7 +790,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 
 **V1.0 — Prime Video ratings + watched (week 1–2)**
 - [ ] Save Prime HTML fixtures (home, a row, search, detail page) for adapter tests
-- [x] IMDb dataset download + IndexedDB build in offscreen worker, with progress, cancel and manual retry (dashboard card) — *awaiting first real run in Opera GX*; automatic weekly refresh + retry later
+- [x] IMDb dataset download + IndexedDB build in offscreen worker, with progress, cancel and manual retry (dashboard card) — **first real run in Opera GX: 572,346 titles in 24 s** (2026-11-22); automatic weekly refresh + retry later
 - [ ] Schema v1 with separate IMDb / user stores (IMDb DB done: `wtw-imdb`; user DB comes with watched status)
 - [ ] Prime adapter: detect tiles, extract ASIN + title (+ type/year where shown)
 - [ ] Matcher with confidence, diagnostics, `IMDb ?` fallback
