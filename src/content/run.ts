@@ -94,7 +94,7 @@ function unratedLog() {
           state: result.state,
           guess: guess ? `${guess.title} (${guess.year || '?'}) ${guess.tconst}` : '',
           votes: guess?.votes ?? '',
-          reason: guess ? result.reason : 'no IMDb title with this name',
+          reason: result.state === 'uncertain' ? result.reason : 'no IMDb title with this name',
         });
       }
       clearTimeout(timer);
