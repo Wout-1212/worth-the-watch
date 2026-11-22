@@ -15,7 +15,7 @@ The cleaner keeps only the main content, drops scripts, styles, images and track
 
 ## Prime Video (`www.primevideo.com`)
 
-**Last verified:** 2026-11-22 · home page + a category page (English UI) · `tests/fixtures/prime/home-page.html`, `category-page.html` · 335 film/series tiles
+**Last verified:** 2026-11-22 · home, category, search and two detail pages (English UI) · `tests/fixtures/prime/` · 335 film/series tiles
 
 | What | Signal | Notes |
 |---|---|---|
@@ -29,6 +29,8 @@ The cleaner keeps only the main content, drops scripts, styles, images and track
 | Year | `<script id="dv-web-page-hydration-data" type="application/json">`: objects with `releaseYear` + `link.url` (`/detail/<id>`) | Only rows present at page load (~1 in 4 tiles after scrolling). **For series it's the season's year.** Also has `runtime`, `categorizedGenres` (unused). The cleaner keeps only id + year |
 
 **Title formats seen** (all handled, see `tests/prime-adapter.test.ts`): `X - Season 4`, `X Season 1`, `X - Seizoen 1`, `X S1` / `S01`, `X: The Complete First Season`, `X The Complete First Season`, `X: Series 21`, `X - Season 2 Part 1`, `X Season 1 (4K UHD)`, `X [US] - Season 1`, `X ('18), Season 3`, `X (2006)`, `Local (Original)`, `VRT - X`.
+
+**Detail pages** (`detail-movie-page.html`, `detail-series-page.html`): the title's own header (`title-art`, `metadata-row` with year/age/format badges, `dp-atf-synopsis`) and, on series pages, the episode list (`episode-list-item`, `episode-release-date`, `episode-runtime`). Not read yet; candidates for a header chip and episode ratings. Their "related" rows use the normal tiles.
 
 **Not handled yet:** hero banner (`top-hero-card`), "super carousel" cards (`super-carousel-card`), the expanded hover card and title detail pages; tiles in rows that load while scrolling (needs the page watcher; their years could come from Prime's own API responses later). No year on the tiles themselves.
 

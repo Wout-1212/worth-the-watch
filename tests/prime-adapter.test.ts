@@ -129,16 +129,22 @@ describe('primeAdapter.findTiles on the saved home page', () => {
   });
 });
 
-describe('primeAdapter.findTiles on a saved category page', () => {
+describe.each([
+  // [page, minimum tiles]: detail pages only have their "related" rows
+  ['category-page', 50],
+  ['search-results-page', 50],
+  ['detail-movie-page', 5],
+  ['detail-series-page', 5],
+])('primeAdapter.findTiles on a saved %s', (page, minTiles) => {
   let tiles: TileInfo[];
 
   beforeAll(() => {
-    const html = readFileSync('tests/fixtures/prime/category-page.html', 'utf8');
+    const html = readFileSync(`tests/fixtures/prime/${page}.html`, 'utf8');
     tiles = primeAdapter.findTiles(new DOMParser().parseFromString(html, 'text/html'));
   });
 
-  it('finds the same kind of tiles', () => {
-    expect(tiles.length).toBeGreaterThan(50);
+  it('finds the same kind of tiles, with ids', () => {
+    expect(tiles.length).toBeGreaterThan(minTiles);
     expect(tiles.filter((t) => t.serviceId).length / tiles.length).toBeGreaterThan(0.95);
   });
 
