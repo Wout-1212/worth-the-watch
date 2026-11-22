@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { i18n } from '#i18n';
+import { buildLabel } from '@/shared/build-info';
 import { sendMessage } from '@/shared/messaging';
 import { DEFAULT_SETTINGS, settings } from '@/shared/settings';
 import type { TileLookup } from '@/shared/lookup-types';
@@ -47,7 +48,7 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
   void settings.getValue().then(applySettings);
   const unwatchSettings = settings.watch(applySettings);
 
-  console.info(`[Worth The Watch] ${adapter.service}: watching for tiles`);
+  console.info(`[Worth The Watch] ${adapter.service}: watching for tiles (${buildLabel()})`);
   if (import.meta.env.DEV) logTiles(adapter);
 
   ctx.onInvalidated(() => {

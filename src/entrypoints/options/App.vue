@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { i18n } from '#i18n';
 import { useSettings } from '@/composables/useSettings';
+import { buildLabel } from '@/shared/build-info';
 import type { Mode } from '@/shared/settings';
 import DatasetCard from './DatasetCard.vue';
 
 const { settings, update } = useSettings();
+const build = buildLabel();
 
 function onModeChange(event: Event): void {
   void update({ mode: (event.target as HTMLSelectElement).value as Mode });
@@ -55,7 +57,10 @@ function onDimWatchedChange(event: Event): void {
       </label>
     </section>
 
-    <footer class="credits">{{ i18n.t('creditImdb') }}</footer>
+    <footer class="credits">
+      <p>{{ i18n.t('creditImdb') }}</p>
+      <p>{{ build }}</p>
+    </footer>
   </main>
 </template>
 

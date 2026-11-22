@@ -4,8 +4,10 @@ import { browser } from 'wxt/browser';
 import { i18n } from '#i18n';
 import { useDataset } from '@/composables/useDataset';
 import { useSettings } from '@/composables/useSettings';
+import { buildLabel } from '@/shared/build-info';
 
 const { settings } = useSettings();
+const build = buildLabel();
 const { info, building, percent } = useDataset();
 
 const modeLabel = computed(() =>
@@ -30,6 +32,7 @@ function openDashboard(): void {
     <p>{{ i18n.t('popupCurrentMode', [modeLabel]) }}</p>
     <p :class="{ warning: !info && !building }">{{ datasetLine }}</p>
     <button type="button" @click="openDashboard">{{ i18n.t('popupOpenDashboard') }}</button>
+    <p class="build">{{ build }}</p>
   </main>
 </template>
 
@@ -37,6 +40,12 @@ function openDashboard(): void {
 .popup {
   width: 280px;
   padding: 1rem;
+}
+
+.build {
+  margin: 0.75rem 0 0;
+  font-size: 0.75rem;
+  color: var(--wtw-muted);
 }
 
 h1 {

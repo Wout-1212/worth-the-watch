@@ -1,5 +1,16 @@
 import { defineConfig } from 'wxt';
 
+/**
+ * When this build (or `pnpm dev` session) started, shown in the console, popup
+ * and dashboard, so it's easy to see whether the browser runs the newest code.
+ */
+const BUILD_STAMP = new Date().toLocaleString('nl-BE', {
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 // WXT config: https://wxt.dev/api/config.html
 // Everything in src/entrypoints/ becomes part of the generated manifest.json
 // (see .output/chrome-mv3/manifest.json after a build).
@@ -12,10 +23,15 @@ export default defineConfig({
   imports: false,
 
   // Don't auto-launch a browser in dev mode. Load .output/chrome-mv3-dev
-  // unpacked in Opera GX (or Chrome) once; WXT reloads it on changes.
+  // unpacked in Opera GX (or Chrome); WXT rebuilds on save, but reload the
+  // extension (and open a new tab) to be sure content scripts are current.
   webExt: {
     disabled: true,
   },
+
+  vite: () => ({
+    define: { __WTW_BUILD__: JSON.stringify(BUILD_STAMP) },
+  }),
 
   manifest: {
     name: '__MSG_extName__',
