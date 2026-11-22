@@ -180,7 +180,7 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 | Streaming availability ("where to stream in your country") | Later | TMDB watch providers (JustWatch data, attribution required) |
 | Extra adapters: Streamz, HBO Max | Later | |
 | Auto-detect the active streaming profile | Medium | Switch viewer profile automatically (Netflix first) |
-| Localised titles (IMDb `title.akas`) | Low at first | Needed for friends/public with Dutch/French profiles. Large extra download, ~50 MB stored (§6.2 Lwolf12) |
+| Localised titles (IMDb `title.akas`) | **Medium** (raised 2026-11-22) | Prime Video shows local release titles even with an English UI ("Cash Truck" = *Wrath of Man*, "Altijd Kerst", French/Dutch originals): AKAs for BE/NL/FR/DE would add the right candidate. Large extra download, ~50 MB stored (§6.2 Lwolf12) |
 | Phone/TV companion app | Later, separate project | Only if there's real demand; different platform and store |
 
 ### What not to build (yet)
@@ -672,9 +672,10 @@ worth-the-watch/
 │  │  └─ dataset-worker.ts      # unlisted script → /dataset-worker.js, run as a Web Worker
 │  ├─ background/
 │  │  ├─ dataset-build.ts       # opens/closes offscreen doc, records build status
-│  │  ├─ matcher.ts             # serviceId/title → tconst (+ confidence, diagnostics)
-│  │  ├─ ratings.ts             # tconst → rating, votes, genres, runtime
+│  │  ├─ lookup.ts              # tiles → matcher + IMDb DB (+ result cache)
 │  │  └─ watched.ts             # statuses per viewer profile
+│  ├─ matching/
+│  │  └─ match.ts               # tile → IMDb title: variants, filters, confidence, diagnostics (pure)
 │  ├─ dataset/                  # the IMDb dataset build (runs in the worker)
 │  │  ├─ imdb-files.ts          # file names + line parsers
 │  │  ├─ model.ts               # kept title types, genres, DATASET_FORMAT / MIN_VOTES
@@ -793,7 +794,8 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [x] IMDb dataset download + IndexedDB build in offscreen worker, with progress, cancel and manual retry (dashboard card) — **first real run in Opera GX: 572,346 titles in 24 s** (2026-11-22); automatic weekly refresh + retry later
 - [ ] Schema v1 with separate IMDb / user stores (IMDb DB done: `wtw-imdb`; user DB comes with watched status)
 - [x] Prime adapter: detect tiles, extract Prime id + title + type + season + progress (`docs/ADAPTERS.md`); page watcher for rows that load while scrolling still to do
-- [ ] Matcher with confidence, diagnostics, `IMDb ?` fallback. Input from the Prime fixture (90% have a candidate, 81/253 ambiguous): title variants (part before `:`, credit prefix "X Y's", leading "The") at lower confidence; tiles have **no year** → votes + Wikidata/Prime id + expanded card year to disambiguate
+- [x] Matcher with confidence, diagnostics, `IMDb ?` fallback (`src/matching/match.ts`): title variants (alt title, part before `:`, credit prefix, leading "The") at lower confidence; type and year filters (series: year within the run); vote-ratio confidence; low-vote guards. On 335 real Prime tiles: **301 confident, 16 `IMDb ?`, 18 none**; every confident result reviewed, wrong ones turned into rules (`docs/ADAPTERS.md`)
+- [ ] Background lookup + per-service-id result cache (user DB), connected to the badge
 - [ ] Badge: rating + votes, click → IMDb page
 - [ ] Hover card: title, year, type, genres, runtime, votes, status buttons
 - [ ] Manual statuses (Watching / Watched / Not interested), dim / ✓ tiles

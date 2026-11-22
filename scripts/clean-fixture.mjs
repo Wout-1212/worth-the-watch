@@ -2,7 +2,7 @@
 // safe to commit: no scripts, no account data, no personalised rows.
 //
 //   pnpm fixture:clean tests/fixtures/prime/raw/home.html
-//   → tests/fixtures/prime/home.html
+//   → tests/fixtures/prime/home-page.html
 //
 // Raw snapshots live in a git-ignored raw/ folder (they contain the profile
 // name, Amazon profile ids and what you've watched). The script refuses to
@@ -96,12 +96,42 @@ for (const el of [content, ...content.querySelectorAll('*')]) {
   }
 }
 
-// 5. Write, but only if nothing personal is left.
+// 5. Prime's page data, reduced to what the adapter reads: /detail/ link + release
+//    year, only for tiles still in the cleaned page (so nothing from removed rows).
+const keptIds = new Set(
+  [...content.querySelectorAll('a[href*="/detail/"]')]
+    .map((a) => /\/detail\/([A-Z0-9]{10,})/i.exec(a.getAttribute('href'))?.[1])
+    .filter(Boolean),
+);
+let pageData = '';
+const hydration = doc.querySelector('#dv-web-page-hydration-data');
+if (hydration) {
+  const items = new Map();
+  const walk = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) return node.forEach(walk);
+    const id = /\/detail\/([A-Z0-9]{10,})/i.exec(node.link?.url ?? '')?.[1];
+    if (id && node.releaseYear && keptIds.has(id)) {
+      items.set(id, { link: { url: `/detail/${id}` }, releaseYear: String(node.releaseYear) });
+    }
+    Object.values(node).forEach(walk);
+  };
+  try {
+    walk(JSON.parse(hydration.textContent));
+  } catch {
+    console.warn('Page data not parseable; fixture written without it.');
+  }
+  const json = JSON.stringify({ items: [...items.values()] });
+  pageData = `\n<script id="dv-web-page-hydration-data" type="application/json">${json}</script>`;
+  console.log(`page data: ${items.size} release years kept`);
+}
+
+// 6. Write, but only if nothing personal is left.
 const html = `<!doctype html>
 <!-- Cleaned fixture from ${basename(input)} (${new Date().toISOString().slice(0, 10)}) by scripts/clean-fixture.mjs.
-     Scripts, navigation, personalised rows and tokens removed. -->
+     Scripts, navigation, personalised rows and tokens removed; page data reduced to id + year. -->
 <html lang="en"><head><meta charset="utf-8"><title>fixture</title></head>
-<body>${content.outerHTML}</body></html>
+<body>${content.outerHTML}${pageData}</body></html>
 `;
 
 const leaks = [...personal].filter((p) => new RegExp(`\\b${escapeRegExp(p)}\\b`, 'i').test(html));

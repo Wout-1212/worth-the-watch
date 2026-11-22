@@ -15,7 +15,7 @@ The cleaner keeps only the main content, drops scripts, styles, images and track
 
 ## Prime Video (`www.primevideo.com`)
 
-**Last verified:** 2026-11-22 · home page (English UI) · `tests/fixtures/prime/home.html` · 253 film/series tiles
+**Last verified:** 2026-11-22 · home page + a category page (English UI) · `tests/fixtures/prime/home-page.html`, `category-page.html` · 335 film/series tiles
 
 | What | Signal | Notes |
 |---|---|---|
@@ -26,18 +26,31 @@ The cleaner keeps only the main content, drops scripts, styles, images and track
 | Entitlement | `data-card-entitlement`: `Entitled`, `Unentitled` | Not used yet (rent/buy tiles still get a rating) |
 | Progress | `[data-testid="progress-bar"][aria-valuenow]` | 0–100, on "Continue watching" tiles. For the automatic *Watching* status |
 | Badge anchor | `[data-testid="packshot"]` | The artwork container |
+| Year | `<script id="dv-web-page-hydration-data" type="application/json">`: objects with `releaseYear` + `link.url` (`/detail/<id>`) | Only rows present at page load (~1 in 4 tiles after scrolling). **For series it's the season's year.** Also has `runtime`, `categorizedGenres` (unused). The cleaner keeps only id + year |
 
 **Title formats seen** (all handled, see `tests/prime-adapter.test.ts`): `X - Season 4`, `X Season 1`, `X - Seizoen 1`, `X S1` / `S01`, `X: The Complete First Season`, `X The Complete First Season`, `X: Series 21`, `X - Season 2 Part 1`, `X Season 1 (4K UHD)`, `X [US] - Season 1`, `X ('18), Season 3`, `X (2006)`, `Local (Original)`, `VRT - X`.
 
-**Not handled yet:** hero banner (`top-hero-card`), "super carousel" cards (`super-carousel-card`), the expanded hover card and title detail pages; tiles in rows that load while scrolling (needs the page watcher). No year on tiles: the expanded card / detail page shows it.
+**Not handled yet:** hero banner (`top-hero-card`), "super carousel" cards (`super-carousel-card`), the expanded hover card and title detail pages; tiles in rows that load while scrolling (needs the page watcher; their years could come from Prime's own API responses later). No year on the tiles themselves.
 
-**Match rate on this fixture** (exact normalised title against the real IMDb data, 2026-11-22, `WTW_REAL_DATA=1 pnpm test dataset-real`):
+**Matcher results on these fixtures** (`src/matching/match.ts` against the real IMDb data, 2026-11-22, `WTW_REAL_DATA=1 pnpm test dataset-real`):
 
-| | |
-|---|---|
-| Tiles with an IMDb candidate | 227 / 253 (90%) |
-| Ambiguous: more than one candidate of the right type | 81 |
-| No candidate | 26: credit prefixes ("Guy Ritchie's …"), subtitles IMDb doesn't use ("The Continental: From the World of John Wick" = "The Continental"), a missing leading "The", local-language titles (need IMDb AKAs), very obscure titles |
+| | Home page only, plain exact lookup | Home + category, matcher with years + guards |
+|---|---|---|
+| Tiles | 253 | 335 |
+| Confident (rating shown) | — | **301 (90%)** |
+| Uncertain (`IMDb ?`) | 81 ambiguous names | 16 |
+| No candidate | 26 | 18 |
+
+Wrong matches found by reviewing every result, and the rule that now prevents them:
+
+| Tile | Was matched to | Rule |
+|---|---|---|
+| Harry Potter and the Philosopher's Stone | an audiobook entry (459 votes); the film is "…Sorcerer's Stone" on IMDb | several namesakes + winner < 2,000 votes → uncertain |
+| Yule Log: Cozy Fireplace, Killing Field | obscure titles via a changed spelling | changed spelling + < 1,000 votes → uncertain |
+| The Battle of Britain | 1943 documentary (1,135 votes) | same as Harry Potter |
+| JUJUTSU KAISEN: … - The Movie | the TV series | don't drop a subtitle that mentions movie/film/special |
+
+Still at risk: **Cash Truck** → the 2004 film, but in some countries *Wrath of Man* (2021) is released as "Cash Truck". No year in the page data for that tile. IMDb alternative titles (AKAs) for BE/NL/FR/DE would make *Wrath of Man* a candidate (and the most-voted), so AKAs matter for Prime even with an English profile. **Dune** → 2021 (5.7× the votes of the 1984 film): right in practice, but decided by votes alone.
 
 ## Disney+ · Netflix
 

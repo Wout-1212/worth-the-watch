@@ -80,7 +80,7 @@ describe('primeAdapter.findTiles on the saved home page', () => {
   const byRaw = (raw: string) => tiles.find((t) => t.rawTitle === raw);
 
   beforeAll(() => {
-    const html = readFileSync('tests/fixtures/prime/home.html', 'utf8');
+    const html = readFileSync('tests/fixtures/prime/home-page.html', 'utf8');
     page = new DOMParser().parseFromString(html, 'text/html');
     tiles = primeAdapter.findTiles(page);
   });
@@ -118,5 +118,42 @@ describe('primeAdapter.findTiles on the saved home page', () => {
   it('puts the badge on the artwork', () => {
     const tile = byRaw('Interstellar')!;
     expect(primeAdapter.badgeAnchor!(tile).getAttribute('data-testid')).toBe('packshot');
+  });
+
+  it('takes release years from the page data for the rows present at load', () => {
+    const withYear = tiles.filter((t) => t.year);
+    expect(withYear.length).toBeGreaterThan(40);
+    for (const t of withYear) expect(t.year).toBeGreaterThan(1900);
+    // A season tile carries the season's year, not the show's start year.
+    expect(byRaw('Mascarade - Season 1')?.year).toBe(2026);
+  });
+});
+
+describe('primeAdapter.findTiles on a saved category page', () => {
+  let tiles: TileInfo[];
+
+  beforeAll(() => {
+    const html = readFileSync('tests/fixtures/prime/category-page.html', 'utf8');
+    tiles = primeAdapter.findTiles(new DOMParser().parseFromString(html, 'text/html'));
+  });
+
+  it('finds the same kind of tiles', () => {
+    expect(tiles.length).toBeGreaterThan(50);
+    expect(tiles.filter((t) => t.serviceId).length / tiles.length).toBeGreaterThan(0.95);
+  });
+
+  it('leaves no season suffix in any parsed title', () => {
+    for (const t of tiles) expect(t.title).not.toMatch(/\b(season|seizoen|series) \d+$/i);
+  });
+});
+
+describe('page data without the expected shape', () => {
+  it('still finds tiles, just without years', () => {
+    const html = `<article data-testid="card" data-card-title="Interstellar" data-card-entity-type="Movie">
+      <a href="/detail/0ABCDEFGHIJKLMNOPQRSTUVWXY/"></a></article>
+      <script id="dv-web-page-hydration-data" type="application/json">{not json</script>`;
+    const tiles = primeAdapter.findTiles(new DOMParser().parseFromString(html, 'text/html'));
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0]!.year).toBeUndefined();
   });
 });

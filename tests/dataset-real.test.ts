@@ -12,7 +12,8 @@ import {
   type IndexChunk,
 } from '@/dataset/chunks';
 import { collectRatings, collectTitles } from '@/dataset/collect';
-import { IMDB_DATASET_HOST, IMDB_FILES } from '@/dataset/imdb-files';
+import { IMDB_DATASET_HOST, IMDB_FILES, idToTconst } from '@/dataset/imdb-files';
+import { matchTitle, type MatchLookups } from '@/matching/match';
 import { gunzipToText, lineBatches } from '@/dataset/lines';
 import { kindOf, type TitleEntry } from '@/dataset/model';
 import { normalizeTitle } from '@/shared/normalize';
@@ -81,7 +82,7 @@ describe.skipIf(!enabled)('real IMDb dataset', () => {
     for (const t of titles) byId.set(t.id, t);
   });
 
-  it('measures how many saved Prime tiles find an IMDb candidate', () => {
+  it('measures how many saved Prime tiles find an IMDb candidate', async () => {
     // Plain exact lookup on the normalised title: the starting point for the matcher.
     const lookup = (title: string): number[] => {
       const key = normalizeTitle(title);
@@ -99,11 +100,13 @@ describe.skipIf(!enabled)('real IMDb dataset', () => {
     };
 
     const window = new Window();
-    const doc = new window.DOMParser().parseFromString(
-      readFileSync('tests/fixtures/prime/home.html', 'utf8'),
-      'text/html',
-    );
-    const tiles = primeAdapter.findTiles(doc as unknown as ParentNode);
+    const tiles = ['home-page', 'category-page'].flatMap((page) => {
+      const doc = new window.DOMParser().parseFromString(
+        readFileSync(`tests/fixtures/prime/${page}.html`, 'utf8'),
+        'text/html',
+      );
+      return primeAdapter.findTiles(doc as unknown as ParentNode);
+    });
 
     let byTitle = 0;
     let byAlt = 0;
@@ -133,5 +136,30 @@ describe.skipIf(!enabled)('real IMDb dataset', () => {
     });
     console.log('No candidate:\n  ' + missing.join('\n  '));
     expect(byTitle + byAlt).toBeGreaterThan(tiles.length * 0.7);
+
+    // The matcher itself, on the same tiles: every result, for checking by eye.
+    const lookups: MatchLookups = {
+      idsByTitle: async (key) => lookup(key),
+      titleById: async (id) => byId.get(id) ?? null,
+    };
+    const results = await Promise.all(
+      tiles.map(async (tile) => ({ tile, result: await matchTitle(tile, lookups) })),
+    );
+    const line = ({ tile, result: r }: (typeof results)[number]) =>
+      `${tile.rawTitle}  →  ${
+        r.entry
+          ? `${r.entry.primaryTitle} (${r.entry.startYear || '?'}, ${r.entry.votes.toLocaleString()} votes, ${idToTconst(r.entry.id)})`
+          : '—'
+      }  [${r.confidence.toFixed(2)} ${r.reason}]`;
+    const confident = results.filter((x) => x.result.confident);
+    const uncertain = results.filter((x) => !x.result.confident && x.result.entry);
+    const none = results.filter((x) => !x.result.entry);
+    console.table({
+      'matcher: confident (rating shown)': confident.length,
+      'matcher: uncertain (IMDb ?)': uncertain.length,
+      'matcher: no candidate': none.length,
+    });
+    console.log('CONFIDENT:\n  ' + confident.map(line).join('\n  '));
+    console.log('UNCERTAIN:\n  ' + uncertain.map(line).join('\n  '));
   });
 });

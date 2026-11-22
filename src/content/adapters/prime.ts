@@ -4,8 +4,7 @@ import type { SiteAdapter, TileInfo } from './types';
  * Prime Video adapter.
  *
  * Every tile is an <article data-testid="card"> with its metadata in
- * attributes (verified on a saved home page, 2026-11-22, see
- * tests/fixtures/prime/home.html):
+ * attributes (verified on saved pages, 2026-11-22, see tests/fixtures/prime/):
  *   data-card-title="Reacher - Season 4"
  *   data-card-entity-type="Movie" | "TV Show" | "EVENT" | "League"
  *   a link to /detail/<id>   (Prime's own id; one per season for series)
@@ -13,6 +12,11 @@ import type { SiteAdapter, TileInfo } from './types';
  *   [data-testid="progress-bar"][aria-valuenow]  on "Continue watching" tiles
  * data-testid attributes exist for Amazon's own tests, so they change far
  * less often than the hashed class names.
+ *
+ * Tiles show no year. The page's own data (<script id="dv-web-page-hydration-data">)
+ * has `releaseYear` for the rows present at page load, keyed by the same
+ * /detail/ link; rows loaded while scrolling aren't in it. For series it's
+ * the season's year, which the matcher takes into account.
  */
 
 const TILE_SELECTOR = 'article[data-testid="card"]';
@@ -24,6 +28,38 @@ const ENTITY_TYPES: Record<string, TileInfo['type']> = {
   Movie: 'movie',
   'TV Show': 'series',
 };
+
+const DETAIL_ID = /\/detail\/([A-Z0-9]{10,})/i;
+
+/** Parsed page data per script element: re-read only when the script changes (SPA navigation). */
+let yearsCache: { script: Element; length: number; years: Map<string, number> } | null = null;
+
+/** Release years from the page's own data: /detail/ id -> year. */
+function pageYears(root: ParentNode): Map<string, number> {
+  const doc = isElement(root) ? root.ownerDocument : (root as Document);
+  const script = doc?.getElementById?.('dv-web-page-hydration-data');
+  const text = script?.textContent ?? '';
+  if (!script || !text) return new Map();
+  if (yearsCache?.script === script && yearsCache.length === text.length) return yearsCache.years;
+
+  const years = new Map<string, number>();
+  try {
+    const walk = (node: unknown, depth: number): void => {
+      if (depth > 40 || !node || typeof node !== 'object') return;
+      if (Array.isArray(node)) return node.forEach((n) => walk(n, depth + 1));
+      const obj = node as { releaseYear?: unknown; link?: { url?: unknown } };
+      const year = Number(obj.releaseYear);
+      const id = typeof obj.link?.url === 'string' ? DETAIL_ID.exec(obj.link.url)?.[1] : undefined;
+      if (id && year >= 1880 && year <= 2100) years.set(id, year);
+      for (const value of Object.values(node)) walk(value, depth + 1);
+    };
+    walk(JSON.parse(text), 0);
+  } catch {
+    // Unexpected format: no years, matching still works (with less certainty).
+  }
+  yearsCache = { script, length: text.length, years };
+  return years;
+}
 
 export const primeAdapter: SiteAdapter = {
   service: 'prime',
@@ -37,6 +73,8 @@ export const primeAdapter: SiteAdapter = {
     const candidates = [...root.querySelectorAll<HTMLElement>(TILE_SELECTOR)];
     if (isElement(root) && root.matches(TILE_SELECTOR)) candidates.unshift(root);
 
+    const years = candidates.length ? pageYears(root) : new Map<string, number>();
+
     for (const element of candidates) {
       const rawTitle = element.getAttribute('data-card-title')?.trim();
       const type = ENTITY_TYPES[element.getAttribute('data-card-entity-type') ?? ''];
@@ -46,8 +84,12 @@ export const primeAdapter: SiteAdapter = {
       const tile: TileInfo = { element, rawTitle, type, ...parsed };
 
       const href = element.querySelector('a[href*="/detail/"]')?.getAttribute('href') ?? '';
-      const id = /\/detail\/([A-Z0-9]{10,})/i.exec(href)?.[1];
-      if (id) tile.serviceId = id;
+      const id = DETAIL_ID.exec(href)?.[1];
+      if (id) {
+        tile.serviceId = id;
+        const year = years.get(id);
+        if (year && tile.year === undefined) tile.year = year;
+      }
 
       const progress = Number(
         element.querySelector('[data-testid="progress-bar"]')?.getAttribute('aria-valuenow'),
