@@ -1,0 +1,18 @@
+# Dutch. Same keys as en.yml; a missing key falls back to English.
+extName: Worth The Watch
+extDescription: IMDb-scores en kijkstatus op de tegels van Netflix, Prime Video en Disney+. Gratis, lokaal, geen account.
+
+popupTagline: Scores en kijkstatus op je streamingtegels.
+popupOpenDashboard: Dashboard openen
+popupCurrentMode: 'Modus: $1'
+
+modeRatings: Alleen scores
+modeRatingsAndTracking: Scores + bijhouden
+
+dashboardTitle: Dashboard
+settingsHeading: Instellingen
+settingsMode: Modus
+settingsMinVotes: Minimum aantal stemmen voor een score
+settingsMinVotesHint: Scores met minder stemmen worden grijs getoond.
+settingsDimWatched: Bekeken tegels dimmen
+settingsSaved: Opgeslagen

@@ -1,0 +1,8 @@
+.output/
+.wxt/
+coverage/
+pnpm-lock.yaml
+prototype/
+
+# Markdown is written by hand; Prettier would realign every table in the docs.
+*.md

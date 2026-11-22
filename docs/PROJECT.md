@@ -2,7 +2,7 @@
 
 > **Name:** Worth The Watch · **Repo:** `worth-the-watch`
 > **Status:** Research done, setup phase
-> **Last updated:** 2026-11-21 (v0.2 — incorporates external review feedback)
+> **Last updated:** 2026-11-22 (v0.5 — V1 scope (§5), stack + build tool decided (§9), data sources and API limits (§15))
 
 A free, privacy-first browser extension that shows **IMDb ratings (with vote counts)** and **whether you've already watched a title** directly on the browse tiles of **Netflix, Prime Video and Disney+**.
 
@@ -43,6 +43,7 @@ Research done in November 2026 (own searches + Perplexity).
 | FlixMonkey | Netflix, Disney+, HBO Max | Open source (GPL-3). No Prime. No tracking. |
 | Sift | Netflix, Prime, HBO Max, more | OMDb-based. Disney+ unclear. No tracking. |
 | ShowScore Buddy | Netflix, Disney+, Prime, Streamz | Tiny, "work in progress", last update Dec 2025. |
+| Rating Watch | Netflix only | IMDb + Rotten Tomatoes via OMDb with one shared key for all users. Proprietary. No tracking. See §6.2. |
 
 ### Watched-tracking extensions (single service or no ratings)
 
@@ -87,6 +88,18 @@ The aim is **not** to build the biggest movie platform — it's a reliable, simp
 - **Everyday streaming users:** ratings without opening IMDb, a clear watched indicator, cross-service support, respect for privacy.
 - **Developers / tech enthusiasts:** open source, transparent permissions, local-first architecture, modular adapters, good docs.
 
+### Distribution path
+
+Built **for myself first**; if it proves good, shared with friends, possibly published.
+
+| Stage | How it's installed | What it needs |
+|---|---|---|
+| Me | Load unpacked in Opera GX | — |
+| Friends | ZIP from GitHub Releases, load unpacked | First-run onboarding (dataset build with progress), no personal hard-coding, short install guide |
+| Public | Chrome Web Store (one-time fee; Opera GX installs from it too) | `PRIVACY.md`, store listing, screenshots, name check, stays free (data terms, §15.3) |
+
+Build every V1 feature as if friends will use it: settings instead of hard-coded values, clear empty/error states.
+
 As a portfolio project it demonstrates: browser-extension development, TypeScript, Vue, IndexedDB, data matching, testing and privacy-conscious architecture. A polished README with screenshots, an architecture diagram and a short demo video will help show that.
 
 ---
@@ -95,7 +108,7 @@ As a portfolio project it demonstrates: browser-extension development, TypeScrip
 
 Privacy is a **product feature**, not just an implementation detail. The promise (keep it true in every release):
 
-- No account required.
+- No account required. **No login anywhere in V1**; a login only ever appears for an *optional* sync (V2) that users must switch on themselves.
 - No analytics or tracking.
 - Watched history and match corrections stay in local browser storage.
 - Minimal, clearly explained site permissions.
@@ -111,30 +124,64 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 
 ## 5. Scope
 
+**Scope decided 2026-11-22.** Worth The Watch does two things: **(1) ratings on tiles** and **(2) watched status**. Everything in V1 supports one of those two.
+
 ### V1 (first release)
-- IMDb rating + vote count badge on browse tiles (Netflix first, then Prime, then Disney+).
-- Manual watched/unwatched toggle; watched tiles dimmed and/or ✓.
+
+**Ratings**
+- IMDb rating + vote count badge on browse tiles (Netflix first, then Prime, then Disney+). **IMDb only**, from the local dataset; no API keys, nothing leaves the browser.
 - `IMDb ?` for uncertain matches + manual match correction.
-- Netflix viewing activity CSV import.
+- **Wikidata ID mapping:** one bulk download of Netflix ID → IMDb ID (and Disney+/Prime where Wikidata has them) to make matches exact where possible (§15.2).
+- **Hover card:** matched title, year, type, **genres, runtime**, votes (all from the IMDb dataset), link to IMDb, edit match, set status.
+- Minimum-votes threshold, optional colour scale.
+
+**Watched status**
+- Statuses: *none* · **Watching** · **Watched** · **Not interested**. Set manually from the tile/hover card.
+- **Automatic *Watching*** from the progress bar Netflix shows on "Continue Watching" tiles (read-only, no requests).
+- Watched / Not interested tiles dimmed and/or ✓ (setting).
+- Netflix viewing activity CSV import (preview, idempotent; §7.5).
 - JSON export/import backup.
-- Basic settings (see §8.4).
-- All data stored locally. Works in Chrome and Opera GX.
+
+**Viewer profiles** (streaming accounts are often shared)
+- Watched statuses are stored **per viewer profile** ("Who's watching?" in the popup, e.g. *Alex*, *Sam*). Matches and IMDb data are shared, as they aren't personal.
+- The Netflix CSV import goes into the selected viewer profile (Netflix exports per profile anyway).
+- Later: auto-select the viewer profile from the active Netflix profile.
+
+**Two modes, one extension** (chosen on first run, changeable in settings)
+- **Ratings only:** badges + hover card; no watched UI; smaller download (skips the episodes file).
+- **Ratings + tracking:** everything above.
+- One codebase and one store listing; a mode is a setting, not a separate build.
+
+**General**
+- **First-run onboarding:** choose the mode, build the dataset with a progress bar, short explanation of what is stored where.
+- Interface in **English and Dutch** from the start (`_locales/en`, `_locales/nl`; no hard-coded UI strings).
+- Basic settings (see §8.4). Credits page with the required IMDb attribution.
+- All data stored locally. Works in Chrome and Opera GX. Free, no monetisation (required by data terms, §15.3).
+
+**Deliberately not in V1:** Rotten Tomatoes / Metacritic / TMDB scores, other imports (IMDb, Letterboxd), "seen in catalog" list, keyboard shortcut, any sync. See the table below.
 
 ### Later (clearly separated from V1)
 
 | Feature | Value | Notes |
 |---|---|---|
-| Three-state tracking: **Unwatched / Watching / Watched** | High | Important for series (several seasons watched, show not finished) |
-| Season/episode progress, last-watched date, resume info | Medium | After three-state tracking |
+| Season/episode progress, last-watched date, resume info | Medium | Builds on the V1 statuses |
 | **Personal watchlist** | High | Title, year, rating, votes, service where found, date added, status |
-| Automatic watched tracking (`<video>` progress) | High | V2, only after manual tracking is proven |
-| Trakt integration | Medium | Opt-in |
+| Automatic watched tracking (`<video>` progress + `navigator.mediaSession`) | High | V2, only after manual tracking is proven |
+| **Opt-in Rotten Tomatoes + Metacritic** | Medium | Only route is OMDb with the user's own key (1,000/day, CC BY-NC). Looked up by `tconst`, hover card only, cached ~30 days (§15.1) |
+| TMDB score / MDBList | Low | Evaluate after OMDb option; TMDB needs attribution, MDBList terms unverified |
+| IMDb ratings CSV import | Medium | Exact match via `Const` = `tconst`; rated → watched |
+| Letterboxd export import | Low | Films only, title + year match |
+| **"Seen in catalog" list** | Medium | Dashboard list of every title scrolled past, sortable by rating, filter unwatched |
+| Keyboard shortcut (toggle status on hovered tile) | Low | `chrome.commands` |
+| Sync (Simkl or Trakt, opt-in) | Medium | **Decide at V2.** Simkl supports PKCE (no secret in the extension); Trakt's free tier has a 250-item watchlist cap (§15.1) |
 | **Statistics dashboard** | Medium | Movies watched, series completed, avg rating, genres, per year, recent. Only show viewing time when runtime + progress data is reliable (an imported row ≠ watched in full). Yearly recap ("Wrapped") as a fun extra |
 | **Random title picker** ("Pick something for me") | Medium | Filters: movie/series, min rating, min votes, genre, service, max runtime |
-| Extra rating providers (Rotten Tomatoes, Metacritic, TMDB) | Medium | Each has its own access, licensing, attribution and redistribution rules — investigate first |
 | Recommendations (genres, ratings, directors, actors — no AI needed) | Later | Optional assistance, not the core |
-| Streaming availability | Later | Needs an external source; costs, regional limits, extra dependency |
+| Streaming availability ("where to stream in your country") | Later | TMDB watch providers (JustWatch data, attribution required) |
 | Extra adapters: Streamz, HBO Max | Later | |
+| Auto-detect the active streaming profile | Medium | Switch viewer profile automatically (Netflix first) |
+| Localised titles (IMDb `title.akas`) | Low at first | Needed for friends/public with Dutch/French profiles. Large extra download, ~50 MB stored (§6.2 Lwolf12) |
+| Phone/TV companion app | Later, separate project | Only if there's real demand; different platform and store |
 
 ### What not to build (yet)
 
@@ -147,23 +194,215 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 | Subscription / paid tier | Keep it free |
 | Mobile app | Only if there is clear demand |
 | Multiple rating providers | After IMDb works reliably |
-| Automatic tracking | V2, after manual tracking is proven |
+| Automatic tracking (beyond the Netflix progress-bar signal) | V2, after manual tracking is proven |
+| Scraping Rotten Tomatoes / Metacritic / Letterboxd | Not allowed and fragile; only official or user-provided data (§15) |
+| Re-sorting or filtering the streaming site's own rows | Fights the site's layout; the "seen in catalog" list covers this later |
+| Ratings on Chromecast / Google TV screen | Not possible: native TV apps, no extensions, Android TV doesn't let apps draw over others. Casting a Chrome tab still shows badges while browsing; what's watched on TV arrives via the Netflix CSV import (history covers all devices) |
 
 ---
 
 ## 6. Inspiration: public repos
 
-Use these to **learn from**, not to copy blindly. Check licenses before reusing code.
+Use these to **learn from**, not to copy blindly. Check licenses before reusing code. The goal is to understand *what* each project does, *how* it does it, and *where we can do better*.
+
+**License rule of thumb:** MIT → may reuse code, keep the copyright notice. GPL-3 → reusing code makes our project GPL-3. Proprietary or no license → all rights reserved, read for ideas only.
+
+### 6.1 Overview
+
+Repos analysed in November 2026 by reading the source (shallow clones), not just the READMEs. "Last commit" is the date of the newest commit at the time of analysis.
+
+| Repo | Kind | License | Stack | Last commit | Relevance |
+|---|---|---|---|---|---|
+| [Lwolf12/show-imdb-ratings](https://github.com/Lwolf12/show-imdb-ratings) | Ratings overlay, 8 services | **MIT** | Plain JS, no build, `node:test` | 2026-11-18 | ★★★ architecture, dataset pipeline |
+| [gazivoda/netflix-imdb](https://github.com/gazivoda/netflix-imdb) (Rating Watch) | Ratings overlay, Netflix | **Proprietary** | Plain JS extension + Next.js site | 2026-11-09 | ★★ badge technique, what to avoid |
+| [ameyaagrawal99/streaming-imdb-ratings](https://github.com/ameyaagrawal99/streaming-imdb-ratings) | Ratings overlay, 4 services | **None** | Plain JS, OMDb | 2026-04-01 | ★ title extraction fallbacks |
+| [aravinth-kanesh/netflix-imdb-ratings](https://github.com/aravinth-kanesh/netflix-imdb-ratings) | Ratings overlay, Netflix | **None** | Plain JS, OMDb | 2026-03-17 | ★ minimal example |
+| [chye0001/ScrollRate](https://github.com/chye0001/ScrollRate) | Ratings overlay (IMDb + RT) | **MIT** | Plain JS, OMDb | 2025-10-26 | ★ mostly what to avoid |
+| [hamburgstaller/afterwatch](https://github.com/hamburgstaller/afterwatch) | Popup: title → Reddit/Letterboxd/IMDb | **MIT** | Plain JS, `node:test` | 2026-10-08 | ★★ title detection, V2 playback, docs |
+| [jensb89/Netflix-to-Trakt-Import](https://github.com/jensb89/Netflix-to-Trakt-Import) | Netflix CSV → Trakt | **None** | Python + TMDB API | 2025-07-24 | ★★★ Netflix CSV parsing (V1.1) |
+| [RileyXX/IMDb-Trakt-Syncer](https://github.com/RileyXX/IMDb-Trakt-Syncer) | IMDb ⇄ Trakt sync | **MIT** | Python + Selenium | 2026-07-19 | ★ IMDb import, Trakt OAuth |
+| [Moodyzoo/IMDB-Trakt-Syncer-docker](https://github.com/Moodyzoo/IMDB-Trakt-Syncer-docker) | Docker fork of the above | **MIT** | Python + Docker | 2024-09-09 | – stale fork, nothing extra |
+| [RileyXX/TMDB-Trakt-Syncer](https://github.com/RileyXX/TMDB-Trakt-Syncer) | TMDB ⇄ Trakt sync | **MIT** | Python + TMDB API | 2026-01-10 | ★ later (TMDB provider) |
+| [scottia/IMDb-Trakt-TMDb-Sync](https://github.com/scottia/IMDb-Trakt-TMDb-Sync) | IMDb → Trakt/TMDb sync | **MIT** | Go, GitHub Actions runner | 2026-11-05 | ★★ sync modes, Trakt access warning |
+| [MichelleFindlay/box-office-of-one](https://github.com/MichelleFindlay/box-office-of-one) | Personal Trakt dashboard | **GPL-3.0** | Plain PHP, flat-file cache | 2026-11-15 | ★★ stats dashboard ideas (V1.5) |
+
+Earlier references (not re-analysed in this pass):
 
 | Repo | License | What to learn from it |
 |---|---|---|
-| [Lwolf12/show-imdb-ratings](https://github.com/Lwolf12/show-imdb-ratings) | **MIT** (reuse OK with attribution) | **Best reference for our architecture.** One adapter per site in `sites/<name>.js`, generic `content.js` page watcher, `background.js` lookups, IMDb dumps (~280 MB) downloaded *in the user's browser* and stored in IndexedDB, built in a web worker hosted by an offscreen document, filtered to titles with ≥25 votes, weekly refresh. Lookup order: cache → local DB → optional OMDb. |
 | [trakt-tools/universal-trakt-scrobbler](https://github.com/trakt-tools/universal-trakt-scrobbler) | **MIT** | Playback detection + history sync per service (Netflix, Prime, Disney+). TypeScript + Webpack. Reference for V2 auto-tracking and Trakt sync. Has a CLI to scaffold a new service. |
-| [fran2889/flix-monkey](https://github.com/fran2889/flix-monkey) | **GPL-3.0** (ideas only, unless our project is GPL too) | TypeScript + Rollup + Vitest. Smart caching by release age (old titles forever, recent 30 days, unmatched 1 day). Manual IMDb-ID correction via pencil button on the badge, overrides survive cache clears. |
-| [ackinc/webext-movie-ratings](https://github.com/ackinc/webext-movie-ratings) (Sift) | **No license found** → do not copy code | pnpm monorepo (`packages/extension`, `shared/`), TypeScript, builds for Chrome/Firefox/Edge. |
-| [Disney plus plus plus (Greasy Fork)](https://greasyfork.org/scripts/477777-disney-plus-plus-plus/code) | **MIT** | Reads Disney+'s own API responses (e.g. `/svc/search/disney/`) to get title + release year instead of scraping shadow DOM. Key trick for the Disney+ adapter. |
+| [fran2889/flix-monkey](https://github.com/fran2889/flix-monkey) | **GPL-3.0** (ideas only) | TypeScript + Rollup + Vitest. Caching by release age (old titles forever, recent 30 days, unmatched 1 day). Manual IMDb-ID correction via pencil button on the badge; overrides survive cache clears. |
+| [ackinc/webext-movie-ratings](https://github.com/ackinc/webext-movie-ratings) (Sift) | **None** → do not copy | pnpm monorepo (`packages/extension`, `shared/`), TypeScript, builds for Chrome/Firefox/Edge. |
+| [Disney plus plus plus (Greasy Fork)](https://greasyfork.org/scripts/477777-disney-plus-plus-plus/code) | **MIT** | Reads Disney+'s own API responses (e.g. `/svc/search/disney/`) for title + year instead of scraping shadow DOM. Key trick for the Disney+ adapter. |
 
-**License rule of thumb:** MIT → may reuse code, keep the copyright notice. GPL-3 → reusing code makes our project GPL-3. No license → all rights reserved, read only.
+### 6.2 Per-repo analysis
+
+#### Lwolf12/show-imdb-ratings — the closest reference (MIT)
+
+**What:** IMDb rating badge on cards, hover previews, banners and episode lists for 8 services (+ optional Letterboxd). ~7,400 lines of plain JS, v1.4.0, actively maintained, on the Chrome Web Store.
+
+**How:**
+- Each `sites/<name>.js` defines a global `window.IMDBEXT_SITE` object (selectors, title reading, badge placement). The manifest loads the adapter first, then the generic `content.js`.
+- `content.js` uses a debounced `MutationObserver` for new cards and an **`IntersectionObserver`** so cards are only looked up when they come near the viewport.
+- **Dataset pipeline:** IMDb dumps downloaded in the browser, parsed in a web worker inside an offscreen document, stored in IndexedDB. Smart details:
+  - **A/B stores:** a rebuild writes into the store that is *not* live (`titles_a`/`titles_b`), then flips one `meta.store` pointer. Lookups never see a half-written database, and a cancelled build changes nothing.
+  - **Two-stage build:** titles go live first, episodes stream in afterwards, so badges appear sooner on first run.
+  - **Ratings-only refresh:** a separate `ids` store (`tconst → [rating, votes]`) is refreshed weekly from the small `title.ratings` file (~9 MB). The full ~280 MB rebuild only runs monthly.
+  - Filter: films/series with ≥25 votes (~420k titles); optional AKA titles per language (~50 MB kept as a gzipped blob so adding a language later needs no new download).
+- **Netflix adapter:** uses stable `data-uia` attributes and `aria-label` (Netflix's class names are hashed). For episode cards and for film-vs-series type, it reads Netflix's **public `/title/<id>` page** (JSON-LD `@type: Movie | TVSeries`) once per id and caches the answer forever.
+- Lookup chain: `chrome.storage.local` cache → local DB → optional OMDb. Cache key is `r:<kind>:<year>:<normalised title>`.
+- Tests: `node:test`, a harness that runs the background scripts in a Node `vm` with a fake `chrome.storage`, and a test that checks the manifest matches the site list.
+
+**Weaknesses (relative to our goals):**
+- **Matching is title-based, not service-ID-based.** Same-named titles are resolved by "most votes wins". The README itself admits a not-yet-released title "can show that film's rating" until the preview gives a year. There is no confidence score, no `IMDb ?` state and no user correction.
+- No watched tracking.
+- No types, very large files (`options.js` ~900 lines, `sites/netflix.js` ~650), dense comments. Hard to onboard into.
+- Badge CSS is injected globally (no shadow root), so site CSS and extension CSS can interfere.
+
+**What we take (ideas; code reusable under MIT with attribution):** A/B store flip, two-stage build, ratings-only refresh with a separate `ids` store, `IntersectionObserver` lazy lookup, `data-uia`/`aria-label` selectors on Netflix, JSON-LD from the public title page as a type hint, a "manifest matches adapter list" test.
+
+**Where we improve:** key matches by `service:serviceId` (not title); confidence + `IMDb ?` instead of "most votes wins"; user match override; watched status; TypeScript with small modules; badge in a shadow root.
+
+#### gazivoda/netflix-imdb — "Rating Watch" (proprietary)
+
+**What:** IMDb + Rotten Tomatoes badge on Netflix cards. The repo is mostly a Next.js marketing/SEO website with Paddle billing and a paid "AR camera" mode; the extension itself is ~500 lines in `extension/`.
+
+**How:**
+- Finds `a[aria-label]` card links that contain an `<img>` and whose `data-uia` ends in `-card`; cleans the label ("Season 2", ": More Info", "(U.S.)").
+- **Badge without inserting DOM:** sets `data-imdb-rating="⭐ 7.9"` on the card link and renders it with CSS `a[data-imdb-rating]::after { content: attr(data-imdb-rating) }`. Nothing is added to Netflix's React tree, so it is less likely to break or be removed on re-render.
+- Content script ↔ background via a long-lived `chrome.runtime.connect` port.
+- Every lookup goes to OMDb with **one shared API key embedded in the extension** (1,000 requests/day for *all* users). When it runs out, the toolbar icon gets a red `!` badge and the user is asked for their own key.
+- Ambiguous titles: OMDb search, then "newest exact-title match wins".
+- Empty `permissions` array: only the two host permissions.
+
+**Weaknesses:** every title you browse is sent to a third party (OMDb also sees your IP); shared quota means ratings stop on busy days; "newest wins" is a guess just like "most votes wins"; proprietary.
+
+**What we take (ideas only):** the `::after { content: attr(...) }` trick is worth testing as a *fallback/minimal* badge (it can't be clickable, so it doesn't replace our interactive badge); toolbar badge (`chrome.action.setBadgeText`) as a status signal (e.g. dataset not built yet); keep `permissions` as close to empty as possible.
+
+#### ameyaagrawal99/streaming-imdb-ratings (no license)
+
+**What:** OMDb-based badge on Netflix, Prime Video, Disney+ and Hotstar. Single 370-line content script.
+
+**How:** title extraction via an **ordered fallback chain**: `img[alt]` → card itself is an `img` → `.fallback-text` → descendant `a[aria-label]` → own `aria-label` → heading. A skip-list for generic alt texts. In-memory `Map` cache plus a second `Map` of **in-flight promises** so two cards with the same title cause one request. Builds badge nodes with `createElement`, never `innerHTML` (XSS-safe).
+
+**Weaknesses:** user must get an OMDb key; cache is lost on every reload; `?t=` returns OMDb's single best guess without year/type check; unnecessary `tabs` permission.
+
+**What we take (ideas):** in-flight request de-duplication; an explicit ordered list of title sources per adapter; never use `innerHTML` with external data.
+
+#### aravinth-kanesh/netflix-imdb-ratings (no license)
+
+**What:** ~200-line Netflix-only OMDb overlay. **How:** if the exact title fails, retries OMDb with progressively stripped variants (remove "Netflix", parentheses, "Season N"). API key in `chrome.storage.sync`.
+
+**Lesson:** progressive stripping *increases* recall but also wrong matches, because each stripped variant is accepted without checking year or type. In our matcher, a variant match should **lower confidence**, not count as a full match. Also: `storage.sync` uploads data to the user's Google account. We keep user data in `storage.local`/IndexedDB.
+
+#### chye0001/ScrollRate (MIT)
+
+**What:** OMDb overlay (IMDb + Rotten Tomatoes) for Netflix, Prime, Letterboxd and more, with badge-size setting.
+
+**How:** background service worker caches in `chrome.storage.local` with an expiry timestamp and a `chrome.alarms` job that cleans expired entries hourly.
+
+**What to avoid (learning from mistakes):** an **API key hard-coded in the source**; host permissions for `http://` and wide wildcards (`*.amazon.com`, `*.imdb.com`); match patterns that don't fit the sites (`*.amazon.com/Prime*`, `*.disney.com`); `innerHTML` with API data.
+
+**What we take:** cache expiry + periodic cleanup with `chrome.alarms` is a sound pattern; badge size as a setting (already in §8.4).
+
+#### hamburgstaller/afterwatch (MIT)
+
+**What:** a different product — a popup that detects the movie/series/episode on the current page and opens discussions/reviews on Reddit, Letterboxd, IMDb or Ekşi Sözlük. Relevant for *how it detects titles* and for its engineering discipline.
+
+**How:**
+- Runs **on demand only** (`activeTab` + `scripting`); no host permissions, no background tracking. Very strict extension-page CSP (`connect-src 'none'`).
+- Title detection from **page metadata** rather than CSS selectors: JSON-LD (`Movie`, `TVSeries`, `TVEpisode`, `@id` references, `mainEntity`), Open Graph as fallback, and during playback **`navigator.mediaSession.metadata.title`**, a browser API the streaming players fill in themselves.
+- "Never invent": an unknown type stays unknown and the user must choose; conflicting signals are shown as conflicts, not silently resolved.
+- 168 Node tests with JSON fixtures; `STREAMING.md` documents per platform what was verified live vs only with synthetic fixtures.
+
+**What we take (ideas; MIT):**
+- **V2 auto-tracking:** `navigator.mediaSession.metadata` gives the playing title on all three services without site-specific selectors. Combine with `<video>` progress.
+- JSON-LD as a stable, selector-free signal (also used by Lwolf12 on Netflix's public pages).
+- A `docs/ADAPTERS.md` evidence table per service: which selectors/signals are used, last verified date, verified live vs fixture.
+- The "never invent" stance is the same as our honest-matching rule. Good confirmation.
+
+#### jensb89/Netflix-to-Trakt-Import (no license) — key input for V1.1
+
+**What:** Python script that reads `NetflixViewingHistory.csv`, resolves entries via the TMDB API, and posts them to Trakt.
+
+**How it parses the CSV** (cascade of regexes on the `Title` column, first match wins):
+
+| Pattern | Example | Interpreted as |
+|---|---|---|
+| `(.+): .+ (\d{1,2}): (.*)` | `Breaking Bad: Season 1: Pilot` | show, season 1, episode title |
+| `(.+): .+ (\d{1,2}) – .+: (.*)` | `…: Staffel 2 – Teil B: Spanien` | show, season 2 (part) |
+| `(.+): \w+: (.+)` | `Show: Miniseries: Episode` | show, season 1 |
+| `(.+): (.+): (.+)` | `American Horror Story: Murder House: …` | show, named season |
+| `(.+): (.+)` | `Wednesday: Woe What a Week` | **ambiguous**: added as *both* show and movie (`King Arthur: Legend of the Sword` is a film) |
+| anything else | `Inception` | movie |
+
+Date format is configurable (default `dd.mm.yy`; varies by account locale), and there is a separate script to "fix" mixed date formats. Episode numbers are found by matching episode titles against TMDB season data; unmatched entries are only written to a log file. Re-running the import posts duplicates.
+
+**Lessons for our CSV import (V1.1):**
+- The season word is **localised** (`Season`, `Seizoen`, `Saison`, `Staffel`). Match "word + number" generically, as the regex above does.
+- Detect the **date format automatically** from all rows (e.g. a first field > 12 means day-first) and show it in the import preview so the user can correct it.
+- Resolve the `X: Y` ambiguity **against the IMDb data** (does `X` exist as a series? does `X: Y` exist as a movie?) instead of guessing, and mark it `IMDb ?` when still unclear.
+- For V1 we only need *show-level* watched status, so we don't need episode-number matching (and no TMDB dependency).
+- Make import **idempotent** (dedupe on normalised title + date) and show an **import preview**: matched / uncertain / unmatched, before anything is written.
+
+#### RileyXX/IMDb-Trakt-Syncer (MIT) + Moodyzoo Docker fork (MIT)
+
+**What:** two-way sync of ratings, watchlist, reviews and history between IMDb and Trakt. The Docker fork only adds a container and env-var credentials; it is a year behind upstream.
+
+**How:** IMDb has **no public user API**, so it drives a real Chrome with **Selenium**, logs in with the user's IMDb password (stored in plaintext `credentials.txt`) and clicks IMDb's own CSV export buttons. Trakt via OAuth (out-of-band redirect + refresh token). HTTP helper retries on 429/5xx and respects `Retry-After`. "Existing items are not overwritten."
+
+**Lessons:**
+- For a later "IMDb ratings/watchlist import", **don't scrape and never ask for an IMDb password**. Let the user export their own CSV from IMDb and drop the file in the dashboard. The `Const` column is the `tconst`, so the match is exact.
+- Merge rule "never overwrite existing user data" matches §7.2.
+- When Trakt sync arrives: respect `Retry-After`, refresh tokens automatically.
+
+#### RileyXX/TMDB-Trakt-Syncer (MIT)
+
+Same structure as the IMDb syncer, but TMDB has a real API (`/3/account`, `/watchlist`, `/rating`) so no browser automation is needed. Only relevant if TMDB becomes a provider (V2.3).
+
+#### scottia/IMDb-Trakt-TMDb-Sync (MIT)
+
+**What:** Go tool (fork of cecobask/imdb-trakt-sync) that syncs IMDb → Trakt and TMDb one way, run on a schedule from a **private** GitHub Actions repo.
+
+**How:** explicit **sync modes**: `dry-run` (report only), `add-only` (default; never removes), `full` (reconcile, may remove). A persistent state file is the baseline and each run computes a diff (`Add` / `Remove`). IMDb auth via a copied browser cookie. Secrets via env vars, never in the config file.
+
+**Lessons:**
+- The README states that **creating a Trakt API app requires Trakt VIP**. *Checked 2026-11-22:* this was true temporarily (about July–October 2026); Trakt's API policy (updated 2026-10-20) now says VIP is not required (§15.1). It shows how quickly a third-party API's terms can change.
+- `dry-run` → `add-only` → `full` is a good model for our own imports: a preview first, merge by default, destructive replace only on explicit request.
+
+#### MichelleFindlay/box-office-of-one (GPL-3.0)
+
+**What:** a single-page personal Trakt dashboard in plain PHP with flat-file caching: now watching, top shows/movies per period, genre breakdown, lifetime stats, insight widgets.
+
+**How / ideas for our V1.5 statistics dashboard:**
+- Full history cached locally; stats are computed from the local snapshot, not live API calls. Same idea as our local-first approach.
+- **Genres weighted by minutes watched**, so one film doesn't count the same as a 60-episode binge.
+- Fun widgets: *Watch Clock* (24-hour radial chart of when you press play), *Weekly Rhythm*, *Time Watched* converted into relatable units.
+- Real calendar periods (this week = since Monday, etc.).
+- Data sources worth knowing: TMDB `/watch/providers` (data from JustWatch, needs attribution) for "where to stream"; **Wikidata** (free, no key) for awards.
+
+GPL-3 → ideas only, no code.
+
+### 6.3 Cross-cutting lessons → how Worth The Watch improves
+
+| Theme | What the others do | What we do |
+|---|---|---|
+| **Data source** | 5 of 6 overlays send every title to OMDb (shared or personal key, 1,000/day). Only Lwolf12 is local | Local IMDb dataset only. No title ever leaves the browser. No API key needed |
+| **Match key** | Title string (+ sometimes kind/year) | `service:serviceId` → `tconst`. A Netflix id is never re-matched, and the same title in another row reuses it |
+| **Ambiguity** | Guess: "most votes wins" (Lwolf12) or "newest wins" (Rating Watch) or OMDb's first hit | Confidence score; below threshold → `IMDb ?`; user can fix. Title variants (stripped suffixes) lower confidence |
+| **User corrections** | None in the analysed repos (only FlixMonkey has it) | Edit match on badge, stored as user data, survives dataset rebuilds |
+| **Watched status** | None of the overlays have it | Core feature, local, with CSV import |
+| **Dataset refresh** | Lwolf12: A/B flip + weekly 9 MB ratings pass + monthly full rebuild | Adopt the same pattern (see §7.4) |
+| **Lazy lookups** | Lwolf12: `IntersectionObserver`; others scan everything on every mutation | `IntersectionObserver` + in-flight de-dupe + batching |
+| **Badge rendering** | Global CSS + inserted nodes; Rating Watch uses CSS `attr()` | Shadow-root badge (isolated styles); test `attr()` as a fallback |
+| **Selectors** | CSS classes (break often) vs `data-uia`/`aria-label`/JSON-LD (stable) | Prefer ids, `data-*`, ARIA, JSON-LD, site API data; never hashed classes. Record per adapter in `docs/ADAPTERS.md` |
+| **Permissions** | From empty (Rating Watch) to `http://` wildcards (ScrollRate) | Only the streaming hosts + `datasets.imdbws.com`; no `tabs`; strict CSP on extension pages |
+| **Security** | Hard-coded API key (ScrollRate), `innerHTML` with external data | No secrets in the repo; DOM APIs / Vue templates only; lint rule against `innerHTML` |
+| **Code quality** | Plain JS, big files, no types (all of them) | TypeScript, small modules, typed messages, Vitest + fixtures |
+| **Imports** | Selenium + passwords (IMDb syncers), non-idempotent CSV import | User-provided export files only; preview → merge; idempotent; never overwrite user data |
+| **Docs** | Lwolf12/AfterWatch: thorough but dense | Short README + architecture diagram; details in `docs/` |
+
+**Net result:** the parts that work (local dataset pipeline, stable selectors, lazy lookups) are proven by Lwolf12. Our improvements are in **match correctness** (service-ID key, confidence, `IMDb ?`, user fix), **watched status**, and **code quality** (TypeScript, tests, small adapters).
 
 ---
 
@@ -199,7 +438,8 @@ Local-first, modelled on the Lwolf12 structure, extended with watched tracking.
 
 ```ts
 // IMDb data (rebuilt from datasets.imdbws.com — may be wiped and rebuilt at any time)
-titles:   { tconst, type, primaryTitle, originalTitle, startYear, endYear }
+titles:   { tconst, type, primaryTitle, originalTitle, startYear, endYear, runtimeMinutes, genres }
+idMap:    { key: `${service}:${serviceId}`, tconst }   // Wikidata bulk mapping, also rebuildable
 akas:     { tconst, title, region }          // keep only BE, NL, FR, US, GB + original
 ratings:  { tconst, averageRating, numVotes }
 
@@ -215,11 +455,14 @@ matches: {
   yearMatched: number | null,
   updatedAt: number,
 }
+profiles: { id, name, createdAt }   // viewer profiles ("Who's watching?"); later: linked streaming profile ids
 watched: {
-  tconst,
-  status: 'watched',             // V1; later: 'unwatched' | 'watching' | 'watched'
+  key: `${profileId}:${tconst}`,
+  profileId, tconst,
+  status: 'watching' | 'watched' | 'not_interested',   // no record = no status
   service?, serviceId?,
-  watchedAt, source: 'manual' | 'csv' | 'auto' | 'trakt',
+  watchedAt, updatedAt,
+  source: 'manual' | 'csv' | 'progressBar' | 'auto' | 'sync',  // 'manual' always wins over automatic sources
 }
 watchlist: { ... }               // later
 settings:  { ... }               // see §8.4
@@ -240,6 +483,7 @@ The diagnostic match fields (`matchMethod`, `titleMatched`, `yearMatched`) expla
 **Technical priority #1: matching must be reliable.** A polished UI showing the wrong rating destroys trust.
 
 1. **Service ID cache first** (`netflix:80057281 → tt0903747`). Once matched, never search again.
+   - Then the **Wikidata `idMap`** (exact, if the title is in it).
 2. **Normalise** title: lowercase, strip accents/punctuation, remove `: Season 1`, `(Dutch)`, etc.
 3. **Candidate search** in `primaryTitle`, `originalTitle` and `akas` (regions BE/NL/FR first).
 4. **Score candidates**: exact title > aka match; year ±1; type (movie vs tvSeries); more votes as tie-breaker.
@@ -256,6 +500,9 @@ The full dumps are ~280 MB → first-run friction. Plan:
 4. Build indexes for the matching queries (normalised title → tconst).
 5. Download, parse and build in a worker (offscreen document), streaming the `.tsv.gz` rather than loading it all in memory.
 6. Show download/build progress; handle failures and interrupted downloads (retry, resume where possible).
+   - **A/B stores** (from Lwolf12, §6.2): build into the inactive store, then flip a single pointer, so lookups never see a half-built DB and a cancelled build changes nothing.
+   - **Two refresh speeds:** a weekly ratings-only pass over `title.ratings.tsv.gz` (~9 MB) updating a separate `tconst → {rating, votes}` store, and a full rebuild (~280 MB) only monthly.
+   - **Two-stage first build:** make titles/ratings live before optional extras (AKAs), so badges appear sooner.
 7. **Verify IMDb's current dataset terms** before deciding how data is downloaded, stored or distributed. Downloading in each user's browser doesn't automatically settle every licensing question.
 
 ### 7.5 Watched tracking strategy
@@ -263,11 +510,12 @@ The full dumps are ~280 MB → first-run friction. Plan:
 | Phase | Method | Notes |
 |---|---|---|
 | V1 | Manual toggle on tile/badge | Works on all services, zero risk |
-| V1 | Netflix viewing activity CSV import | Netflix → Account → Profile → Viewing activity → Download all. Parse `Title, Date`; series rows look like `Show: Season X: Episode`. Verify current format. An imported row means "started", not necessarily "finished" |
-| Later | Three states: Unwatched / Watching / Watched | Series with some seasons watched = Watching |
-| V2 | Auto: watch page + `<video>` progress ≥ 90% | All three use HTML5 `<video>`; read `currentTime / duration`. Seenr proves this works (92%) |
-| V2 | Trakt sync (import + optional push) | OAuth device flow; respect Trakt free-tier limits |
-| Later | Simkl / IMDb list import | Nice to have |
+| V1 | Netflix viewing activity CSV import | Netflix → Account → Profile → Viewing activity → Download all. Parse `Title, Date`; series rows look like `Show: Season X: Episode`, with the season word localised (`Seizoen`, `Saison`, `Staffel`). Auto-detect the date format. Resolve `X: Y` (show or film?) against IMDb data. Idempotent, with a preview (matched / uncertain / unmatched) before writing. See jensb89 in §6.2. An imported row means "started", not necessarily "finished" |
+| V1 | Statuses: Watching / Watched / Not interested | Series with some seasons watched = Watching. Not interested dims like Watched |
+| V1 | Auto *Watching* from Netflix "Continue Watching" progress bars | Read-only DOM signal; never downgrades a manual status |
+| V2 | Auto: watch page + `<video>` progress ≥ 90% | All three use HTML5 `<video>`; read `currentTime / duration`. Seenr proves this works (92%). Get the playing title from `navigator.mediaSession.metadata` (selector-free, see AfterWatch in §6.2) |
+| V2 | Sync (import + optional push): Simkl or Trakt, decided at V2 | Simkl: PKCE, no secret in the extension. Trakt: check auth without a client secret. Respect `Retry-After` and rate limits (§15.1) |
+| Later | Simkl / IMDb list import | IMDb: user uploads their own ratings/watchlist CSV export (`Const` = `tconst`, exact match). Never scrape or ask for an IMDb password |
 
 ---
 
@@ -323,61 +571,113 @@ Detailed configuration lives here, not in the popup.
 
 ## 9. Tech stack
 
-| Part | Choice | Why |
+**Decided 2026-11-22** after a hands-on trial of both build options (§9.1).
+
+| Layer | Choice | Why |
 |---|---|---|
-| Language | TypeScript | Type safety for adapters + data model |
-| Build | **Evaluate WXT** ([wxt.dev](https://wxt.dev/)) vs plain Vite | WXT is built for extensions and reduces MV3 setup work; works with TS + Vue. Pick what I understand and can maintain |
+| Language | TypeScript 6.0 (strict) | Type safety for adapters, messages and data model. Not 7.0 yet: `vue-tsc` and `typescript-eslint` don't support it |
 | Extension | Manifest V3 | Required for Chrome Web Store; works in Opera GX |
-| Popup / dashboard UI | Vue 3 | Known stack |
-| Storage | IndexedDB (via `idb`) + `chrome.storage.local` for settings | Large dataset + small settings |
-| Tests | Vitest + saved HTML fixtures per site | Catch selector breakage |
-| Lint/format | ESLint + Prettier | |
-| Package manager | pnpm | |
+| Build | **WXT 0.21** (exact version pinned) + `@wxt-dev/module-vue`; `srcDir: 'src'`, **auto-imports off** (`imports: false`) | Built-ins we need (shadow-root UI, `injectScript`, storage migrations, i18n, test fakes, zip, Firefox later). Explicit imports keep the code readable |
+| Popup / dashboard / onboarding | Vue 3 + `vue-router` (hash history) for the dashboard; composables, Pinia only if needed | Known stack |
+| Tile badge | **Plain TypeScript** DOM in a shadow root | Hundreds of tiles; a Vue app per tile is too heavy |
+| Hover card | **One** Vue app in one shadow root, repositioned per tile | Rich UI, single instance |
+| Styling | Plain CSS + custom properties; scoped CSS in SFCs | Shadow roots need their own CSS; no Tailwind in content scripts |
+| IMDb data + user data | IndexedDB via **Dexie 4**, two separate databases (`wtw-imdb` rebuildable, `wtw-user` with migrations) | Declarative versions + upgrade functions, fast `bulkPut`, `liveQuery` for the dashboard |
+| Settings | WXT storage items on `chrome.storage.local` (`defineItem` with `version` + `migrations`) | Small data, change events in every context |
+| Messaging | `@webext-core/messaging` | Typed protocol between content script, background and pages |
+| Dataset pipeline | `fetch` + `DecompressionStream('gzip')` + `TextDecoderStream` + own TSV line parser, in a Web Worker inside an offscreen document | Streams instead of loading ~280 MB in memory; no dependencies |
+| Netflix CSV | Papa Parse 5 | Quotes, encodings, streaming |
+| Validation | Zod 4 | JSON backups, CSV rows, message payloads at the edges |
+| i18n | `@wxt-dev/i18n` (on top of `chrome.i18n`), English + Dutch | **Follows the browser language**; no in-app switch (would need vue-i18n) |
+| Unit tests | Vitest + `WxtVitest` plugin + `fakeBrowser`; happy-dom for adapter fixtures; `fake-indexeddb` for DB + migration tests | Catch selector breakage and data loss |
+| E2E (later) | Playwright loading the unpacked build in Chromium | When there's a flow worth automating |
+| Lint / format | ESLint 9 flat config + `typescript-eslint` + `eslint-plugin-vue` + `eslint-plugin-no-unsanitized`; Prettier; `vue-tsc` type check | `no-unsanitized` blocks `innerHTML` with external data (§6.2 ScrollRate) |
+| Package manager | pnpm 11 (pinned in `packageManager`; Node 24.8's corepack can't run pnpm 12 yet) | |
+| Runtime | Node ≥ 22 (WXT 0.21 minimum) | Dev machine has Node 24 |
+| CI | GitHub Actions: type check → lint → test → build; on tag: `wxt zip` → GitHub Release | Download link for friends |
+| License | **MIT** | Allows reusing MIT reference code with attribution (§6) |
+
+Runtime dependencies stay small: `vue`, `vue-router`, `dexie`, `@webext-core/messaging`, `papaparse`, `zod`, `@wxt-dev/i18n`.
+
+**Verify early:** Opera GX support for the `offscreen` API (prototype spike before the dataset pipeline).
+
+### 9.1 Build tool comparison (trial, 2026-11-22)
+
+Same minimal extension (background, content script, Vue popup) built with both:
+
+| | WXT 0.21.5 | Vite 8 + CRXJS 3.0 |
+|---|---|---|
+| Setup | 1 command (`wxt init -t vue`) | ~8 hand-written files |
+| `node_modules` | 174 MB | 101 MB |
+| Production build | ~1.2 s | ~0.4 s |
+| Content script "hello world" | 3.4 kB (WXT runtime) | 0.04 kB |
+| Manifest | Generated from entrypoints | Hand-written (`defineManifest`) |
+| Shadow-root UI, main-world inject, storage migrations, i18n, browser fakes for tests, zip/submit, Firefox | Built in | DIY |
+| Dev reload | HMR for pages; content scripts reload | HMR incl. content scripts |
+| Risk | Pre-1.0: breaking changes in minor versions → pin and upgrade deliberately | Nearly archived in 2025; new maintainers since, v3.0 Sept 2026 |
+
+**Chosen: WXT.** Plain Vite would teach more MV3 internals, but we'd hand-write about six things WXT provides. The generated `.output/chrome-mv3/manifest.json` stays readable for learning.
 
 ---
 
 ## 10. Proposed folder structure
 
+WXT conventions: everything in `src/entrypoints/` becomes a part of the manifest (background, content scripts, pages); everything else is ordinary modules.
+
 ```
 worth-the-watch/
+├─ wxt.config.ts                # manifest fields, permissions, modules, srcDir, imports: false
 ├─ src/
-│  ├─ manifest.ts               # MV3 manifest (generated)
+│  ├─ entrypoints/
+│  │  ├─ background.ts          # message router, alarms (dataset refresh)
+│  │  ├─ netflix.content.ts     # matches netflix.com → runs shared content code with the Netflix adapter
+│  │  ├─ popup/                 # Vue: viewer profile, counts, dataset status, quick links
+│  │  ├─ options/               # Vue dashboard (vue-router): settings, history, import, backup, credits
+│  │  ├─ onboarding/            # Vue first-run page: mode choice, dataset build progress
+│  │  └─ offscreen/             # unlisted page that hosts the builder worker
 │  ├─ background/
-│  │  ├─ index.ts               # message router
-│  │  ├─ matcher.ts             # serviceId/title → tconst (+ diagnostics)
-│  │  ├─ ratings.ts             # tconst → rating, votes
-│  │  └─ watched.ts             # watched store
+│  │  ├─ matcher.ts             # serviceId/title → tconst (+ confidence, diagnostics)
+│  │  ├─ ratings.ts             # tconst → rating, votes, genres, runtime
+│  │  └─ watched.ts             # statuses per viewer profile
 │  ├─ db/
-│  │  ├─ schema.ts              # IndexedDB stores + version
-│  │  ├─ migrations.ts          # versioned upgrade steps (user data safe)
-│  │  ├─ backup.ts              # JSON export/import + validation
-│  │  ├─ builder.worker.ts      # download + parse IMDb TSV.gz
-│  │  └─ offscreen.html/.ts     # hosts the worker
+│  │  ├─ imdb.ts                # Dexie: IMDb data (A/B stores, idMap) — rebuildable
+│  │  ├─ user.ts                # Dexie: matches, watched, profiles — versioned migrations
+│  │  ├─ backup.ts              # JSON export/import + Zod validation
+│  │  ├─ tsv.ts                 # streaming TSV line parser
+│  │  └─ builder.worker.ts      # download + parse IMDb .tsv.gz, Wikidata idMap
 │  ├─ content/
-│  │  ├─ index.ts               # loads adapter for current host
-│  │  ├─ watcher.ts             # MutationObserver, batching, de-dupe
-│  │  ├─ badge.ts               # shadow-root badge renderer
+│  │  ├─ run.ts                 # shared content entry: takes an adapter, starts watcher
+│  │  ├─ watcher.ts             # MutationObserver + IntersectionObserver, batching, de-dupe
+│  │  ├─ badge.ts               # plain-TS shadow-root badge
+│  │  ├─ hover-card/            # one Vue app in a shadow root
 │  │  └─ adapters/
 │  │     ├─ types.ts            # SiteAdapter interface
 │  │     ├─ netflix.ts
 │  │     ├─ prime.ts
 │  │     └─ disney.ts
-│  ├─ injected/                 # main-world scripts (fetch hooks), if needed
-│  ├─ popup/                    # Vue: counts, dataset status, quick links
-│  ├─ options/                  # Vue dashboard: settings, history, import, backup
-│  └─ shared/
-│     ├─ normalize.ts           # title normalisation
-│     └─ messages.ts            # typed message contracts
+│  ├─ injected/                 # main-world scripts (fetch hooks) via injectScript, if needed
+│  ├─ shared/
+│  │  ├─ normalize.ts           # title normalisation
+│  │  ├─ messaging.ts           # @webext-core/messaging protocol (typed)
+│  │  └─ settings.ts            # WXT storage items (version + migrations)
+│  ├─ composables/              # Vue composables (useSettings, …)
+│  ├─ assets/                   # shared CSS for extension pages
+│  └─ locales/
+│     ├─ en.yml
+│     └─ nl.yml
 ├─ tests/
-│  ├─ fixtures/                 # saved HTML snapshots per site
-│  └─ *.test.ts                 # tile discovery, title extraction, badge placement, de-dupe, migrations
+│  ├─ fixtures/                 # saved HTML snapshots per site, sample CSV/TSV
+│  └─ *.test.ts                 # tile discovery, title extraction, matching, CSV import, migrations
 ├─ docs/
 │  ├─ PROJECT.md                # this file
+│  ├─ ADAPTERS.md               # per-service selectors/signals + last verified (§6.2 AfterWatch)
 │  └─ sketches/                 # badge, popup, dashboard wireframes
 ├─ PRIVACY.md
-├─ LICENSE
+├─ LICENSE                      # MIT
 └─ README.md
 ```
+
+Prime and Disney+ get their own `prime.content.ts` / `disney.content.ts` entrypoints when their adapters are built.
 
 ### Adapter interface (the only per-site code)
 
@@ -421,26 +721,28 @@ Don't wait for all three services. Get the Netflix version working as early as p
 | Version | Scope | Priority |
 |---|---|---|
 | **V0 — Setup** | Repo, license, tooling decision (WXT vs Vite), sketches, verify IMDb terms | Essential |
-| **V1.0** | IMDb ratings + vote counts, `IMDb ?`, manual watched toggle — **Netflix** | Essential |
-| **V1.1** | Netflix CSV import, manual match correction, JSON backup/export | High |
+| **V1.0** | IMDb ratings + vote counts, `IMDb ?`, hover card (genres, runtime), manual statuses — **Netflix** | Essential |
+| **V1.1** | Netflix CSV import, manual match correction, JSON backup/export, Wikidata ID mapping, auto *Watching* | High |
 | **V1.2** | Prime Video adapter | High |
 | **V1.3** | Disney+ adapter | High |
 | **V1.4** | Watchlist + configurable interface (full settings) | High |
 | **V1.5** | Statistics dashboard | Medium |
-| **V2.0** | Automatic watched tracking + three states + episode progress | High |
-| **V2.1** | Trakt integration (opt-in) | Medium |
+| **V2.0** | Automatic watched tracking (playback) + episode progress | High |
+| **V2.1** | Sync, opt-in (Simkl or Trakt — decide then) | Medium |
 | **V2.2** | Random title picker | Medium |
-| **V2.3** | Evaluate additional rating providers | Medium |
+| **V2.3** | Opt-in RT + Metacritic via OMDb; evaluate TMDB/MDBList | Medium |
 | **V3.0** | Recommendations, streaming availability | Later |
 
 ### Checklists
 
 **V0 — Setup (½–1 day)**
-- [ ] Create GitHub repo, choose license (MIT recommended)
-- [ ] Try WXT and plain Vite briefly, decide
-- [ ] Scaffold TS + MV3 + Vue popup/options
-- [ ] Load unpacked in Opera GX: `opera://extensions` → Developer mode → Load unpacked
-- [ ] ESLint, Prettier, Vitest, basic CI
+- [ ] Create GitHub repo
+- [x] License: MIT (`LICENSE` added)
+- [x] Try WXT and plain Vite briefly, decide → WXT (§9.1)
+- [ ] Spike: Opera GX supports `offscreen` + worker
+- [x] Scaffold WXT + TS + Vue (popup, options), i18n en/nl — onboarding page comes with the dataset build
+- [ ] Load unpacked in Opera GX: `opera://extensions` → Developer mode → Load unpacked `.output/chrome-mv3-dev`
+- [x] ESLint, Prettier, Vitest, basic CI (`.github/workflows/ci.yml`)
 - [ ] Verify IMDb dataset terms
 - [ ] Sketch badge, popup and dashboard
 
@@ -450,14 +752,20 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [ ] Netflix adapter: detect tiles, extract id + title
 - [ ] Matcher with confidence, diagnostics, `IMDb ?` fallback
 - [ ] Badge: rating + votes, click → IMDb page
-- [ ] Manual watched toggle, dim / ✓ watched tiles
-- [ ] Minimal settings: min votes, dim watched on/off
+- [ ] Hover card: title, year, type, genres, runtime, votes, status buttons
+- [ ] Manual statuses (Watching / Watched / Not interested), dim / ✓ tiles
+- [ ] Minimal settings: min votes, dim watched on/off, mode (ratings only / ratings + tracking)
+- [ ] Viewer profiles (create, switch in popup); watched data keyed per profile
+- [ ] First-run onboarding (mode choice, dataset build progress)
+- [ ] i18n set up: English + Dutch, no hard-coded UI strings
 - [ ] **Use it for a week**, note issues
 
 **V1.1 — Data (week 3)**
 - [ ] Netflix CSV import
 - [ ] Manual match correction (edit IMDb ID)
 - [ ] JSON export/import with validation + pre-import backup
+- [ ] Wikidata bulk ID mapping (verify Disney+/Prime property numbers)
+- [ ] Auto *Watching* from Netflix progress bars
 
 **V1.2 / V1.3 — Prime Video, Disney+ (weeks 4–5)**
 - [ ] Prime adapter (ASIN from links where possible) + fixtures/tests
@@ -484,6 +792,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 | Streaming ToS | Extension seen as unwanted | Read-only overlay, no DRM/playback interference |
 | Privacy | Trust | No backend, no analytics, minimal permissions, precise PRIVACY.md |
 | Scope creep | Never ships | Strict V1 scope, "what not to build" list, dogfood before expanding |
+| Sync-service policy changes (Trakt made new apps VIP-only July–Oct 2026, then reverted; deletes apps unused for 30 days) | V2.1 sync could break or become paid | Sync stays optional; local-first works without it; pick the service at V2 and re-check its terms (§15.1) |
 | Maintenance burden | Project dies | Small scope, adapters easy to fix, tests |
 
 ---
@@ -491,7 +800,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 ## 13. Immediate next steps
 
 1. ~~Update the project brief with later-feature ideas, separated from V1~~ ✔ (this version)
-2. Decide on build tooling (evaluate WXT vs plain Vite).
+2. ~~Decide on build tooling~~ ✔ WXT (§9). Next: scaffold the project.
 3. Verify IMDb dataset terms and the data-handling approach.
 4. Sketch the tile badge, popup and options/dashboard screens.
 5. Build the smallest working Netflix prototype.
@@ -504,16 +813,72 @@ Don't wait for all three services. Get the Netflix version working as early as p
 ## 14. Open decisions
 
 - [x] Name: **Worth The Watch** (repo `worth-the-watch`)
+- [x] V1 scope (2026-11-22): IMDb only; statuses Watching/Watched/Not interested; auto *Watching* from Netflix progress bars; genres + runtime on hover; Wikidata ID mapping. Sync service decided at V2
+- [x] Audience & context (2026-11-22): built for myself first, friends next, maybe public. No login required. One extension with two modes (ratings only / ratings + tracking). Watched data per viewer profile (streaming accounts are often shared). Localised titles later. JSON backup is enough for now. UI in English + Dutch. Chromecast/TV overlay: not possible
 - [ ] Check GitHub + Chrome Web Store for name conflicts before publishing
-- [ ] WXT vs plain Vite
-- [ ] License: MIT (allows reusing Lwolf12 + Trakt scrobbler code) vs GPL-3 (allows reusing FlixMonkey code)
+- [x] Build tool: **WXT** 0.21, pinned, auto-imports off (§9.1)
+- [x] Stack (§9): Vue 3 + vue-router, Dexie 4, WXT storage, @webext-core/messaging, Papa Parse, Zod 4, @wxt-dev/i18n (follows browser language), Vitest + fakeBrowser + happy-dom + fake-indexeddb, ESLint + Prettier, pnpm
+- [x] License: **MIT**
 - [ ] Badge design: compact pill vs corner ribbon; watched = dim vs ✓ vs both (setting?)
 - [ ] Dataset vote cut-off (start low, measure)
 - [ ] Later: optional Laravel backend for a shared match cache — only with a concrete need
 
 ---
 
-## 15. Sources
+## 15. Data sources and APIs: possibilities and limitations
+
+Checked on 2026-11-22 against the providers' own pages where possible (marked *unverified* where not). Terms change; re-check before building on a source.
+
+### 15.1 Ratings sources
+
+| Source | What it gives | Access | Limits | Terms that matter | Verdict |
+|---|---|---|---|---|---|
+| **IMDb datasets** (`datasets.imdbws.com`) | IMDb rating + votes, titles, AKAs, year, type, **runtime, genres**, episodes (seasons/episode numbers) | Plain download, no key | Refreshed daily. Basics + ratings + episodes ≈ 280 MB gzipped; `title.akas` is much larger (Lwolf12 measured ~520 MB) | **Personal, non-commercial use only.** No altering/republishing as a database (except individual personal use), no scraping, permission can be withdrawn. Required credit: *"Information courtesy of IMDb (https://www.imdb.com). Used with permission."* No posters, plots or other sites' ratings | **Core.** Each user downloads their own copy; nothing ships in the repo |
+| **OMDb** | IMDb, **Rotten Tomatoes** and **Metacritic** scores, awards, plot, by IMDb ID | Free key (Patreon-linked email), user requests their own | **1,000 requests/day** free; more via Patreon | Content **CC BY-NC 4.0**; terms forbid commercial use and "building a business" on it | **Only realistic route to RT + Metacritic.** Opt-in, user's own key, look up **by `tconst`** (never by title, so no matching errors), only on hover, cache ~30 days |
+| **TMDB** | TMDB user score + votes, posters, overview, **watch providers per country** (incl. BE, data from JustWatch), `/find/{imdb_id}` | Free API key | ~40 requests/second (soft, may change); respect HTTP 429 | Free for **non-commercial** use; "commercial if the primary purpose is to create revenue". Attribution text + TMDB logo in About/Credits. JustWatch attribution for provider data | Later: posters in dashboard, "where to stream in your country", optional TMDB score |
+| **Trakt** | Community rating; watched history, watchlist, ratings sync | Free API app (needs verified GitHub account). VIP was required temporarily from about July to October 2026, but the policy updated 2026-10-20 says it is not | 500 GET / 5 min per user, 1 POST/s; free accounts: 100K history items, 250 watchlist items (2026 limits; read live from `/users/settings`) | Free incl. commercial; attribution line in About; no redistributing data as a dataset; **apps unused for 30 days are deleted** | Possible V2 sync. Check how to authenticate without shipping a client secret in the extension |
+| **Simkl** | Watched sync, ratings, watchlist | Free for non-commercial (and < $150/month revenue) | 10 GET/s, 1 POST/s; **free users 500 requests/day** (AUTH V2, per user) | `client_id` may be public; `client_secret` must never ship; **PKCE flow for extensions** is supported. Tracker apps using Simkl's catalog must offer Simkl sync; visible Simkl branding | **Best fit for V2 sync in an extension** (PKCE, no secret) |
+| **MDBList** | Aggregated scores (IMDb, RT, Metacritic, Letterboxd, Trakt, …) | Free key | ~1,000/day *unverified* (site was down during check) | *Unverified*; third-party aggregator | Investigate later as a single "extra scores" source |
+| **Rotten Tomatoes** | — | **No public API** (licensed via Fandango, enterprise pricing) | — | Scraping not allowed | Only via OMDb/MDBList |
+| **Metacritic** | — | **No public API** | — | — | Only via OMDb/MDBList |
+| **Letterboxd** | — | API **by request only**, effectively closed | — | — | No Letterboxd scores. User's own data export can still be *imported* (see 15.2) |
+
+### 15.2 Matching and watched-history sources
+
+| Source | Use | Notes |
+|---|---|---|
+| **Wikidata** (CC0, free SPARQL, no key) | Netflix title ID (**P1874**) ↔ IMDb ID (**P345**); Disney+ / Prime Video ID properties also exist (*property numbers to verify*) | One **bulk** query downloads the whole mapping (no per-title requests, so browsing isn't leaked). Gives an exact `netflix:id → tconst` match for many popular titles; coverage is partial. ReelScore uses this approach |
+| **Netflix viewing-activity CSV** | Watched import (V1.1) | Per Netflix profile. `Title, Date` only, no IDs; title and date formats are localised (see §6.2 jensb89) |
+| **Netflix public `/title/<id>` page** | Type hint (JSON-LD `Movie`/`TVSeries`), English title | Used by Lwolf12; one request per title, cached forever |
+| **Netflix tiles** | "Continue Watching" tiles show a progress bar | Read-only signal for an automatic *Watching* state, no extra requests |
+| **Prime Video** | Watch-history page exists, **no export** | Could be read by a content script while the user has that page open (later) |
+| **Disney+** | **No history export** (only a GDPR data request) | Manual marking only |
+| **IMDb ratings/watchlist CSV export** (user downloads from imdb.com) | Watched import | `Const` column = `tconst` → exact match, no guessing. Never scrape IMDb or ask for a password |
+| **Letterboxd data export** (user downloads ZIP) | Watched import for films | Name + Year, no IMDb ID → title+year match (reliable for films). *Verify current file format* |
+
+### 15.3 Consequences for the product
+
+1. **Keep it free with no monetisation.** IMDb datasets, OMDb and TMDB all forbid commercial use without a separate licence. No ads, no paid tier.
+2. **"Multiple rating sources" in practice:** IMDb everywhere (local, unlimited), plus RT/Metacritic **opt-in via the user's own OMDb key**, shown in the hover card (fetching for every tile would exhaust 1,000/day quickly).
+3. **Extra sources only enrich, they never match.** We match once, locally, to a `tconst`; OMDb/TMDB/Trakt are then queried by that ID. Wrong matches can't come from them.
+4. **Privacy per source:** IMDb dataset and Wikidata bulk mapping → nothing about your browsing leaves the browser. OMDb/TMDB/Trakt/Simkl → the IDs of titles you look at (and your IP) go to that service. Each is opt-in and listed in `PRIVACY.md`.
+5. **Credits page** in the dashboard with the required IMDb, TMDB, Trakt/Simkl and JustWatch attribution texts.
+6. **Watched history across services is uneven:** Netflix has a CSV, Prime only a page, Disney+ nothing. Manual marking must stay first-class.
+7. **Cross-device sync:** `chrome.storage.sync` is capped at ~100 KB and goes through the browser vendor's account; for V1, JSON export/import is the sync story.
+
+### 15.4 References
+
+- IMDb datasets: https://data.imdb.com/non-commercial-datasets/ · terms: https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX
+- OMDb: https://www.omdbapi.com/ · terms: https://www.omdbapi.com/legal.htm
+- TMDB: https://developer.themoviedb.org/docs/faq · https://developer.themoviedb.org/docs/rate-limiting
+- Trakt: https://developer.trakt.tv/docs/api-use-policy · 2026 account limits: https://forums.trakt.tv/t/updating-trakt-limits-for-2026/101592
+- Simkl: https://api.simkl.org/resources/rate-limits · https://api.simkl.org/api-rules
+- Letterboxd API: https://letterboxd.com/api-beta/
+- MDBList: https://mdblist.com/api/
+
+---
+
+## 16. Sources
 
 - IMDb non-commercial datasets: https://developer.imdb.com/non-commercial-datasets/
 - WXT: https://wxt.dev/

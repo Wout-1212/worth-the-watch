@@ -1,0 +1,10 @@
+{
+  // WXT generates .wxt/tsconfig.json (paths, types) on `wxt prepare`.
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "verbatimModuleSyntax": true
+  }
+}

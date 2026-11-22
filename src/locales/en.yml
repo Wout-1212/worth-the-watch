@@ -1,0 +1,19 @@
+# English (default locale). Keys are flat camelCase; chrome.i18n message names
+# may only contain letters, digits and underscores.
+extName: Worth The Watch
+extDescription: IMDb ratings and watched status on Netflix, Prime Video and Disney+ tiles. Free, local-first, no account.
+
+popupTagline: Ratings and watched status on your streaming tiles.
+popupOpenDashboard: Open dashboard
+popupCurrentMode: 'Mode: $1'
+
+modeRatings: Ratings only
+modeRatingsAndTracking: Ratings + tracking
+
+dashboardTitle: Dashboard
+settingsHeading: Settings
+settingsMode: Mode
+settingsMinVotes: Minimum votes for a rating
+settingsMinVotesHint: Ratings with fewer votes are shown greyed out.
+settingsDimWatched: Dim watched tiles
+settingsSaved: Saved

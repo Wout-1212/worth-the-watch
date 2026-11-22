@@ -10,7 +10,8 @@ The full brief is in `docs/PROJECT.md`. Read it before proposing architecture or
 
 ## Current state
 
-- Stack and architecture are **not decided yet**. `docs/PROJECT.md` contains proposals, not final decisions.
+- **Decided (2026-11-22):** V1 scope (`docs/PROJECT.md` §5), stack (§9: WXT 0.21 pinned with auto-imports off, Vue 3, Dexie 4, TypeScript, Vitest, pnpm) and MIT license. Architecture details in §7 are still proposals that may change during implementation.
+- **Project scaffolded (V0):** WXT + Vue in `src/`, tests in `tests/`, CI in `.github/workflows/ci.yml`. Run `pnpm check` (type check, lint, format, tests) and `pnpm build` before calling work done. Auto-imports are off: import WXT helpers explicitly (`wxt/utils/...`, `wxt/browser`, `#i18n`).
 - `prototype/hello-extension/` is a throwaway Manifest V3 extension used only to confirm a content script loads on the three sites in Opera GX / Chrome. Don't build the real product on top of it.
 
 ## First tasks

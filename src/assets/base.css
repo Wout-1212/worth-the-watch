@@ -1,0 +1,44 @@
+/* Shared styles for extension pages (popup, dashboard). Content-script UI
+   (badges, hover card) lives in shadow roots and has its own CSS. */
+
+:root {
+  color-scheme: light dark;
+  --wtw-bg: #ffffff;
+  --wtw-surface: #f4f4f5;
+  --wtw-text: #18181b;
+  --wtw-muted: #52525b;
+  --wtw-border: #e4e4e7;
+  --wtw-accent: #f5c518; /* IMDb-like yellow */
+  --wtw-accent-text: #18181b;
+  --wtw-radius: 8px;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wtw-bg: #18181b;
+    --wtw-surface: #27272a;
+    --wtw-text: #f4f4f5;
+    --wtw-muted: #a1a1aa;
+    --wtw-border: #3f3f46;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--wtw-bg);
+  color: var(--wtw-text);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  border-radius: var(--wtw-radius);
+  padding: 0.5rem 0.9rem;
+  background: var(--wtw-accent);
+  color: var(--wtw-accent-text);
+  font-weight: 600;
+}

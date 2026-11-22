@@ -3,52 +3,76 @@
 IMDb ratings + watched status on Netflix, Prime Video and Disney+ tiles.
 Free, local-first, no account.
 
-> **Status:** setup — stack and architecture not decided yet.
+> **Status:** project set up (V0). V1.0 (Netflix ratings + watched status) is next.
 
 ## What it will do
 
-- Show the IMDb rating and vote count on every browse tile.
-- Show which titles you've already watched (dimmed / ✓).
-- Keep your data in your browser. No account, no analytics.
+- Show the IMDb rating and vote count on every browse tile, with `IMDb ?` when a match is uncertain.
+- Track what you've watched (Watching / Watched / Not interested) per viewer profile; watched tiles are dimmed.
+- Keep your data in your browser. No account, no analytics. IMDb data is downloaded once, from IMDb, into your browser.
 
-Full project brief, research and roadmap: [`docs/PROJECT.md`](docs/PROJECT.md)
+Full project brief, research, scope and roadmap: [`docs/PROJECT.md`](docs/PROJECT.md)
 
-## Repo layout (for now)
+## Tech stack
+
+[WXT](https://wxt.dev/) (Manifest V3) · TypeScript · Vue 3 · Vitest · ESLint + Prettier · pnpm.
+Planned: Dexie (IndexedDB), Papa Parse, Zod. Reasons for each choice: [`docs/PROJECT.md` §9](docs/PROJECT.md).
+
+## Development
+
+Requirements: Node 22+, pnpm 11 (`corepack enable pnpm`, or `corepack prepare pnpm@11.28.13 --activate`).
+
+```sh
+pnpm install     # also runs `wxt prepare` (generates types in .wxt/)
+pnpm dev         # dev build in .output/chrome-mv3-dev, rebuilds on save
+```
+
+**Load it in Opera GX** (once; WXT reloads it on every change while `pnpm dev` runs):
+
+1. Go to `opera://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and select `.output/chrome-mv3-dev`.
+3. Open Netflix: the page console logs `[Worth The Watch] netflix: loaded…`.
+
+Chrome: same steps via `chrome://extensions`. WXT doesn't auto-launch a browser (`webExt.disabled` in `wxt.config.ts`).
+
+| Script | What it does |
+|---|---|
+| `pnpm dev` | Dev build with reload |
+| `pnpm build` | Production build in `.output/chrome-mv3` |
+| `pnpm zip` | ZIP for a release / store upload |
+| `pnpm typecheck` | `vue-tsc` type check |
+| `pnpm lint` | ESLint |
+| `pnpm format` / `format:check` | Prettier |
+| `pnpm test` / `test:watch` | Vitest |
+| `pnpm check` | Everything CI runs, except the build |
+
+## Repo layout
 
 ```
 worth-the-watch/
-├─ docs/
-│  └─ PROJECT.md              # project brief, research, roadmap, open decisions
-├─ prototype/
-│  └─ hello-extension/        # throwaway MV3 extension to test loading in Opera GX / Chrome
-├─ CLAUDE.md                  # context for Claude Code
-├─ .editorconfig
-└─ .gitignore
+├─ src/
+│  ├─ entrypoints/          # becomes the manifest: background, *.content.ts, popup/, options/
+│  ├─ content/              # shared content-script code + one adapter per streaming service
+│  ├─ shared/               # code used everywhere (settings, later: messaging, normalisation)
+│  ├─ composables/          # Vue composables
+│  ├─ assets/               # shared CSS
+│  └─ locales/              # en.yml, nl.yml (UI follows the browser language)
+├─ tests/                   # Vitest
+├─ docs/PROJECT.md          # brief, research, scope, architecture, roadmap
+├─ prototype/               # throwaway loader test, not part of the build
+├─ wxt.config.ts            # manifest settings, permissions, modules
+└─ .github/workflows/ci.yml # type check, lint, format, test, build
 ```
 
-The real source code (`src/`, tooling, tests) will be added once the stack is decided.
+## Privacy
 
-## Try the prototype
+No account, no analytics, no backend. What leaves the browser will be listed precisely in `PRIVACY.md` (V1: only the IMDb dataset download).
 
-The prototype has no build step. It only checks that a content script loads on the three streaming sites.
+## Credits
 
-**Opera GX**
-1. Go to `opera://extensions`
-2. Turn on **Developer mode** (top right)
-3. Click **Load unpacked** and select `prototype/hello-extension`
-4. Open Netflix, Prime Video or Disney+ → a small "Worth The Watch" pill appears bottom-right, and the console logs `[Worth The Watch] loaded on …`
-
-**Chrome:** same steps via `chrome://extensions`.
-
-## Next steps
-
-See §13 and §14 in [`docs/PROJECT.md`](docs/PROJECT.md):
-
-1. Decide build tooling (WXT vs plain Vite) and license.
-2. Verify IMDb dataset terms.
-3. Sketch the badge, popup and dashboard.
-4. Build the smallest working Netflix prototype and use it for a week.
+Information courtesy of IMDb (https://www.imdb.com). Used with permission.
+Ideas and techniques from the projects in [`docs/PROJECT.md` §6](docs/PROJECT.md); MIT-licensed code that gets reused will be credited here.
 
 ## License
 
-Not chosen yet (MIT recommended — see `docs/PROJECT.md` §14).
+[MIT](LICENSE)
