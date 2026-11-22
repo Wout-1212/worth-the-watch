@@ -98,13 +98,41 @@ describe('IMDb database', () => {
       buildTitleChunks([entry(20, 'New Title')]),
       buildIndexChunks([entry(20, 'New Title')]),
       info(1),
-      async () => {
-        seenDuringWrite ??= (await findTitle(10))?.primaryTitle;
+      {
+        onProgress: async () => {
+          seenDuringWrite ??= (await findTitle(10))?.primaryTitle;
+        },
       },
     );
     // onProgress isn't awaited by writeDataset; give the lookup a moment.
     await new Promise((r) => setTimeout(r, 10));
     expect(seenDuringWrite).toBe('Old Title');
+  });
+
+  it('leaves the old data live when the build is cancelled', async () => {
+    await build([entry(10, 'Old Title')]);
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      writeDataset(
+        buildTitleChunks([entry(20, 'New Title')]),
+        buildIndexChunks([entry(20, 'New Title')]),
+        info(1),
+        { signal: controller.signal },
+      ),
+    ).rejects.toThrow();
+
+    expect((await getDatasetInfo())?.active).toBe('a');
+    expect((await findTitle(10))?.primaryTitle).toBe('Old Title');
+  });
+
+  it('records the build time from startedAt', async () => {
+    const stored = await writeDataset(buildTitleChunks([entry(1, 'X')]), [], info(1), {
+      startedAt: Date.now() - 5000,
+    });
+    expect(stored.buildMs).toBeGreaterThanOrEqual(5000);
+    expect((await getDatasetInfo())?.buildMs).toBe(stored.buildMs);
   });
 
   it('round-trips typed arrays through IndexedDB', async () => {

@@ -25,6 +25,7 @@
     "postinstall": "wxt prepare"
   },
   "dependencies": {
+    "@webext-core/messaging": "4.0.2",
     "@wxt-dev/i18n": "0.2.9",
     "dexie": "4.4.7",
     "vue": "3.5.46"

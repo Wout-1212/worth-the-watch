@@ -2,6 +2,7 @@
 import { i18n } from '#i18n';
 import { useSettings } from '@/composables/useSettings';
 import type { Mode } from '@/shared/settings';
+import DatasetCard from './DatasetCard.vue';
 
 const { settings, update } = useSettings();
 
@@ -22,6 +23,8 @@ function onDimWatchedChange(event: Event): void {
 <template>
   <main class="dashboard">
     <h1>{{ i18n.t('extName') }} · {{ i18n.t('dashboardTitle') }}</h1>
+
+    <DatasetCard />
 
     <section class="card">
       <h2>{{ i18n.t('settingsHeading') }}</h2>
@@ -51,6 +54,8 @@ function onDimWatchedChange(event: Event): void {
         <span>{{ i18n.t('settingsDimWatched') }}</span>
       </label>
     </section>
+
+    <footer class="credits">{{ i18n.t('creditImdb') }}</footer>
   </main>
 </template>
 
@@ -84,6 +89,12 @@ h2 {
   flex-direction: row;
   align-items: center;
   gap: 0.5rem;
+}
+
+.credits {
+  margin-top: 1.5rem;
+  font-size: 0.85rem;
+  color: var(--wtw-muted);
 }
 
 .field small {

@@ -17,3 +17,25 @@ settingsMinVotes: Minimum votes for a rating
 settingsMinVotesHint: Ratings with fewer votes are shown greyed out.
 settingsDimWatched: Dim watched tiles
 settingsSaved: Saved
+
+datasetHeading: IMDb data
+datasetNone: No IMDb data yet. The extension downloads IMDb's public dataset (about 210 MB) once and keeps it in your browser; nothing about your browsing is sent anywhere.
+datasetBuild: Download and build
+datasetUpdate: Update now
+datasetCancel: Cancel
+datasetDelete: Delete IMDb data
+datasetDeleteConfirm: Delete the IMDb data? Your watched history is not affected. Ratings disappear until you download the data again.
+datasetSummary: '$1 titles · built $2 · took $3 s'
+datasetPhaseRatings: Downloading ratings…
+datasetPhaseTitles: Downloading titles…
+datasetPhaseIndexing: Building the title index…
+datasetPhaseWriting: Saving…
+datasetFailed: 'The last update failed: $1'
+datasetCancelled: The last update was cancelled; the previous data is still in use.
+datasetOutdated: This data was built by an older version of the extension. Update it to keep ratings working.
+# Exact wording required by IMDb's terms (docs/PROJECT.md §15.1).
+creditImdb: Information courtesy of IMDb (https://www.imdb.com). Used with permission.
+
+popupDatasetMissing: IMDb data not downloaded yet.
+popupDatasetBuilding: 'Building IMDb data… $1%'
+popupDatasetReady: '$1 titles available'

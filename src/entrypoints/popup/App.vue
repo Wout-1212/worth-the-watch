@@ -2,13 +2,21 @@
 import { computed } from 'vue';
 import { browser } from 'wxt/browser';
 import { i18n } from '#i18n';
+import { useDataset } from '@/composables/useDataset';
 import { useSettings } from '@/composables/useSettings';
 
 const { settings } = useSettings();
+const { info, building, percent } = useDataset();
 
 const modeLabel = computed(() =>
   settings.value.mode === 'ratings' ? i18n.t('modeRatings') : i18n.t('modeRatingsAndTracking'),
 );
+
+const datasetLine = computed(() => {
+  if (building.value) return i18n.t('popupDatasetBuilding', [String(percent.value)]);
+  if (info.value) return i18n.t('popupDatasetReady', [info.value.titleCount.toLocaleString()]);
+  return i18n.t('popupDatasetMissing');
+});
 
 function openDashboard(): void {
   void browser.runtime.openOptionsPage();
@@ -20,6 +28,7 @@ function openDashboard(): void {
     <h1>{{ i18n.t('extName') }}</h1>
     <p class="muted">{{ i18n.t('popupTagline') }}</p>
     <p>{{ i18n.t('popupCurrentMode', [modeLabel]) }}</p>
+    <p :class="{ warning: !info && !building }">{{ datasetLine }}</p>
     <button type="button" @click="openDashboard">{{ i18n.t('popupOpenDashboard') }}</button>
   </main>
 </template>
@@ -38,5 +47,9 @@ h1 {
 .muted {
   margin-top: 0;
   color: var(--wtw-muted);
+}
+
+.warning {
+  color: #dc2626;
 }
 </style>

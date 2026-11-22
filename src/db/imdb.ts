@@ -80,16 +80,25 @@ export interface WriteProgress {
   total: number;
 }
 
+export interface WriteOptions {
+  onProgress?: (p: WriteProgress) => void;
+  /** Checked before every batch and before the switch: a cancel leaves the old data live. */
+  signal?: AbortSignal;
+  /** When the whole build started; used to record `buildMs`. */
+  startedAt?: number;
+}
+
 /**
  * Store a freshly built dataset and make it the active one.
  * The previous data stays readable until the switch, then is cleared.
+ * Returns the info as stored.
  */
 export async function writeDataset(
   titleChunks: readonly TitleChunk[],
   indexChunks: readonly IndexChunk[],
   info: DatasetInfo,
-  onProgress?: (p: WriteProgress) => void,
-): Promise<void> {
+  { onProgress, signal, startedAt }: WriteOptions = {},
+): Promise<DatasetInfo> {
   const current = (await getDatasetInfo())?.active;
   const target: Slot = current ? other(current) : 'a';
   const titles = imdbDb.titles(target);
@@ -102,6 +111,7 @@ export async function writeDataset(
   let written = 0;
   const putAll = async <T>(table: Table<T>, chunks: readonly T[]) => {
     for (let i = 0; i < chunks.length; i += WRITE_BATCH) {
+      signal?.throwIfAborted();
       const batch = chunks.slice(i, i + WRITE_BATCH);
       await table.bulkPut(batch);
       written += batch.length;
@@ -112,12 +122,18 @@ export async function writeDataset(
   await putAll(index, indexChunks);
 
   // The switch: one small transaction.
-  await imdbDb.meta.put({ key: 'info', active: target, ...info });
+  signal?.throwIfAborted();
+  const stored: DatasetInfo = {
+    ...info,
+    buildMs: startedAt === undefined ? info.buildMs : Date.now() - startedAt,
+  };
+  await imdbDb.meta.put({ key: 'info', active: target, ...stored });
 
   // Free the space of the old slot.
   if (current) {
     await Promise.all([imdbDb.titles(current).clear(), imdbDb.index(current).clear()]);
   }
+  return stored;
 }
 
 /** The chunk that would contain `key`: the last one whose first key is <= key. */

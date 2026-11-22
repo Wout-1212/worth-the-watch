@@ -1,8 +1,26 @@
+import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import {
+  cancelBuild,
+  handleBuildEvent,
+  recoverInterruptedBuild,
+  startBuild,
+} from '@/background/dataset-build';
+import { onMessage } from '@/shared/messaging';
 
 // MV3 service worker. It is started on demand and stopped when idle, so it
 // must not keep state in variables; persistent state goes in storage/IndexedDB.
-// Later: message router (matching, ratings, watched) and dataset refresh alarms.
+// Listeners are registered synchronously at the top so a message that wakes
+// the worker is never missed.
 export default defineBackground(() => {
-  console.info('[Worth The Watch] background started');
+  onMessage('dataset:start', () => startBuild());
+  onMessage('dataset:cancel', () => cancelBuild());
+  onMessage('build:event', ({ data }) => handleBuildEvent(data));
+
+  browser.runtime.onInstalled.addListener(({ reason }) => {
+    // First install: open the dashboard so the IMDb data can be downloaded.
+    if (reason === 'install') void browser.runtime.openOptionsPage();
+  });
+
+  void recoverInterruptedBuild();
 });

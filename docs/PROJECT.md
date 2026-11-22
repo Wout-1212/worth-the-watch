@@ -526,6 +526,8 @@ The full dumps are ~280 MB → first-run friction. Plan:
    | Time (download + parse) | ratings ~5 s, basics ~40 s, building chunks ~10 s |
    | Live memory | 206 MB (was 1.1 GB before copying kept strings out of the network chunks; see `detach()` in `src/dataset/collect.ts`) |
 
+   **The worker is a WXT unlisted script** (`src/entrypoints/dataset-worker.ts` → `/dataset-worker.js`), started with `runtime.getURL`. A `new Worker(new URL(…, import.meta.url))` breaks in `pnpm dev`, where page scripts come from the dev server (`localhost:3000`) and a Worker must have the page's own origin.
+
    **The IMDb host permission is required, not optional:** `datasets.imdbws.com` sends no CORS headers, so only an extension context with `host_permissions` for it may download the files.
 6. Show download/build progress; handle failures and interrupted downloads (retry, resume where possible).
    - **A/B stores** (from Lwolf12, §6.2): build into the inactive store, then flip a single pointer, so lookups never see a half-built DB and a cancelled build changes nothing.
@@ -663,18 +665,26 @@ worth-the-watch/
 │  │  ├─ netflix.content.ts     # same for netflix.com
 │  │  ├─ popup/                 # Vue: viewer profile, counts, dataset status, quick links
 │  │  ├─ options/               # Vue dashboard (vue-router): settings, history, import, backup, credits
-│  │  ├─ onboarding/            # Vue first-run page: mode choice, dataset build progress
-│  │  └─ offscreen/             # unlisted page that hosts the builder worker
+│  │  ├─ onboarding/            # Vue first-run page: mode choice (later; the dashboard has the build card)
+│  │  ├─ offscreen/             # hidden page (chrome.offscreen) that starts the build worker
+│  │  └─ dataset-worker.ts      # unlisted script → /dataset-worker.js, run as a Web Worker
 │  ├─ background/
+│  │  ├─ dataset-build.ts       # opens/closes offscreen doc, records build status
 │  │  ├─ matcher.ts             # serviceId/title → tconst (+ confidence, diagnostics)
 │  │  ├─ ratings.ts             # tconst → rating, votes, genres, runtime
 │  │  └─ watched.ts             # statuses per viewer profile
+│  ├─ dataset/                  # the IMDb dataset build (runs in the worker)
+│  │  ├─ imdb-files.ts          # file names + line parsers
+│  │  ├─ model.ts               # kept title types, genres, DATASET_FORMAT / MIN_VOTES
+│  │  ├─ lines.ts               # gunzip + streaming line batches
+│  │  ├─ collect.ts             # ratings pass + titles pass (filter, join)
+│  │  ├─ chunks.ts              # sorted-chunk format + binary search
+│  │  ├─ build.ts               # the whole build, start to finish
+│  │  └─ worker.ts              # worker message handling (start/cancel/progress)
 │  ├─ db/
-│  │  ├─ imdb.ts                # Dexie: IMDb data (A/B stores, idMap) — rebuildable
+│  │  ├─ imdb.ts                # Dexie: IMDb data (A/B slots, chunk lookups) — rebuildable
 │  │  ├─ user.ts                # Dexie: matches, watched, profiles — versioned migrations
-│  │  ├─ backup.ts              # JSON export/import + Zod validation
-│  │  ├─ tsv.ts                 # streaming TSV line parser
-│  │  └─ builder.worker.ts      # download + parse IMDb .tsv.gz, Wikidata idMap
+│  │  └─ backup.ts              # JSON export/import + Zod validation
 │  ├─ content/
 │  │  ├─ run.ts                 # shared content entry: takes an adapter, starts watcher
 │  │  ├─ watcher.ts             # MutationObserver + IntersectionObserver, batching, de-dupe
@@ -778,8 +788,8 @@ Don't wait for all three services. Get the Netflix version working as early as p
 
 **V1.0 — Prime Video ratings + watched (week 1–2)**
 - [ ] Save Prime HTML fixtures (home, a row, search, detail page) for adapter tests
-- [ ] IMDb dataset download + IndexedDB build in offscreen worker, with progress + retry
-- [ ] Schema v1 with separate IMDb / user stores
+- [x] IMDb dataset download + IndexedDB build in offscreen worker, with progress, cancel and manual retry (dashboard card) — *awaiting first real run in Opera GX*; automatic weekly refresh + retry later
+- [ ] Schema v1 with separate IMDb / user stores (IMDb DB done: `wtw-imdb`; user DB comes with watched status)
 - [ ] Prime adapter: detect tiles, extract ASIN + title (+ type/year where shown)
 - [ ] Matcher with confidence, diagnostics, `IMDb ?` fallback
 - [ ] Badge: rating + votes, click → IMDb page

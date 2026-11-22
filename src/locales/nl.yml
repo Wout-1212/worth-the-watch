@@ -16,3 +16,25 @@ settingsMinVotes: Minimum aantal stemmen voor een score
 settingsMinVotesHint: Scores met minder stemmen worden grijs getoond.
 settingsDimWatched: Bekeken tegels dimmen
 settingsSaved: Opgeslagen
+
+datasetHeading: IMDb-gegevens
+datasetNone: Nog geen IMDb-gegevens. De extensie downloadt de openbare IMDb-dataset (ongeveer 210 MB) één keer en bewaart die in je browser; er wordt niets over je surfgedrag verstuurd.
+datasetBuild: Downloaden en opbouwen
+datasetUpdate: Nu bijwerken
+datasetCancel: Annuleren
+datasetDelete: IMDb-gegevens verwijderen
+datasetDeleteConfirm: De IMDb-gegevens verwijderen? Je kijkgeschiedenis blijft behouden. Scores verdwijnen tot je de gegevens opnieuw downloadt.
+datasetSummary: '$1 titels · opgebouwd $2 · duurde $3 s'
+datasetPhaseRatings: Scores downloaden…
+datasetPhaseTitles: Titels downloaden…
+datasetPhaseIndexing: Titelindex opbouwen…
+datasetPhaseWriting: Opslaan…
+datasetFailed: 'De laatste update is mislukt: $1'
+datasetCancelled: De laatste update is geannuleerd; de vorige gegevens worden nog gebruikt.
+datasetOutdated: Deze gegevens zijn opgebouwd door een oudere versie van de extensie. Werk ze bij zodat de scores blijven werken.
+# Exact wording required by IMDb's terms: do not translate.
+creditImdb: Information courtesy of IMDb (https://www.imdb.com). Used with permission.
+
+popupDatasetMissing: IMDb-gegevens nog niet gedownload.
+popupDatasetBuilding: 'IMDb-gegevens opbouwen… $1%'
+popupDatasetReady: '$1 titels beschikbaar'
