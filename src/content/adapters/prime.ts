@@ -105,6 +105,10 @@ export const primeAdapter: SiteAdapter = {
     return tile.element.querySelector<HTMLElement>('[data-testid="packshot"]') ?? tile.element;
   },
 
+  // Prime puts its own labels ("TRENDING", "TOP 10", "TOP DRAMA") top-right
+  // and its logo bottom-right; top-left is free (checked live 2026-11-22).
+  badgePosition: 'top-left',
+
   observedAttributes: ['data-card-title', 'href'],
 };
 

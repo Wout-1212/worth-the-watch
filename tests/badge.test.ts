@@ -106,6 +106,19 @@ describe('renderBadge', () => {
     expect(tileClick).not.toHaveBeenCalled();
   });
 
+  it('sits in the corner the adapter asks for, and can move', () => {
+    const a = anchor();
+    renderBadge(a, badgeView(rated, options), 'top-left');
+    const host = a.querySelector<HTMLElement>('.wtw-badge-host')!;
+    expect(host.style.getPropertyValue('left')).toBe('6px');
+    expect(host.style.getPropertyValue('right')).toBe('');
+
+    renderBadge(a, badgeView(rated, options), 'bottom-right');
+    expect(host.style.getPropertyValue('bottom')).toBe('6px');
+    expect(host.style.getPropertyValue('top')).toBe('');
+    expect(host.style.getPropertyValue('left')).toBe('');
+  });
+
   it('makes a static anchor the positioning context', () => {
     const a = anchor();
     renderBadge(a, badgeView(rated, options));

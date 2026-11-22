@@ -6,6 +6,9 @@
 
 export type ServiceId = 'netflix' | 'prime' | 'disney';
 
+/** Corner of the artwork the badge sits in. */
+export type BadgePosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
 export interface TileInfo {
   /** The tile's root element. */
   element: HTMLElement;
@@ -33,6 +36,8 @@ export interface SiteAdapter {
   findTiles(root: ParentNode): TileInfo[];
   /** Optional custom badge placement; defaults to `tile.element`. */
   badgeAnchor?(tile: TileInfo): HTMLElement;
+  /** The corner that doesn't cover the site's own labels; defaults to top-right. */
+  badgePosition?: BadgePosition;
   /**
    * Attributes the site changes in place when it reuses a tile element for
    * another title; the page watcher rescans when they change.

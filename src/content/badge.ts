@@ -1,4 +1,5 @@
 import type { TileLookup } from '@/shared/lookup-types';
+import type { BadgePosition } from './adapters/types';
 
 /**
  * The rating badge on a tile. Plain DOM (a tile row can hold hundreds of
@@ -97,11 +98,20 @@ const CSS = `
 /** Where the host sits on the artwork; inline + !important so site CSS can't move it. */
 const HOST_STYLE: Record<string, string> = {
   position: 'absolute',
-  top: '6px',
-  right: '6px',
   'z-index': '10',
   'pointer-events': 'auto',
 };
+
+const INSET = '6px';
+
+/** Put the host in one corner of the artwork (and clear the other sides). */
+function applyPosition(host: HTMLElement, position: BadgePosition): void {
+  const [vertical, horizontal] = position.split('-') as ['top' | 'bottom', 'left' | 'right'];
+  for (const side of ['top', 'bottom', 'left', 'right'] as const) {
+    if (side === vertical || side === horizontal) host.style.setProperty(side, INSET, 'important');
+    else host.style.removeProperty(side);
+  }
+}
 
 /** Clicks on the badge must not also open the tile (Prime navigates on pointer events). */
 const SWALLOWED = ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick'];
@@ -142,7 +152,11 @@ function createHost(doc: Document): HTMLElement {
 }
 
 /** Create, update or remove the badge on `anchor`. One badge per anchor. */
-export function renderBadge(anchor: HTMLElement, view: BadgeView): void {
+export function renderBadge(
+  anchor: HTMLElement,
+  view: BadgeView,
+  position: BadgePosition = 'top-right',
+): void {
   let host = [...anchor.children].find((c) => c.classList.contains(HOST_CLASS)) as
     HTMLElement | undefined;
   if (view.variant === 'hidden') {
@@ -153,13 +167,14 @@ export function renderBadge(anchor: HTMLElement, view: BadgeView): void {
     host = createHost(anchor.ownerDocument);
     // The host is positioned relative to the artwork; most sites already
     // position it, otherwise make it the containing block.
-    const view = anchor.ownerDocument.defaultView;
-    const position = view?.getComputedStyle(anchor).position;
-    if (view && (!position || position === 'static')) {
+    const win = anchor.ownerDocument.defaultView;
+    const current = win?.getComputedStyle(anchor).position;
+    if (win && (!current || current === 'static')) {
       anchor.style.position = 'relative';
     }
     anchor.append(host);
   }
+  applyPosition(host, position);
 
   const badge = host.shadowRoot!.querySelector<HTMLElement>('[role="link"]')!;
   badge.className = `badge ${view.variant}`;
