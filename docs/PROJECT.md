@@ -174,7 +174,7 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 | **"Seen in catalog" list** | Medium | Dashboard list of every title scrolled past, sortable by rating, filter unwatched |
 | **New-season alerts** (idea 2026-11-28) | Medium | "New season" label on a tile when its season number is higher than the seasons in your history (read while browsing: the season is really on your service, no extra requests) + a list in the popup. IMDb season counts (episodes file) as an earlier but weaker signal: IMDb lists announced seasons, and has no air dates. Browser notifications later (needs the `notifications` permission + the automatic dataset refresh). Never flips Watched back to Watching by itself |
 | **"What to watch" page** (idea 2026-11-28) | Medium–High | Personal and local: unwatched titles you've seen on your own services (builds on "seen in catalog"), ranked by your genres and ratings (later directors/actors from IMDb data, no AI), each linking to the service's own page (service ids are already stored). Posters from the tiles seen. A "streaming hub" for one person, not a service |
-| Cross-browser / cross-device data (question 2026-11-28) | High (backup) | Data lives in one browser's IndexedDB: switching browser or PC starts empty. 1) JSON export/import (V1.1) covers it by hand; 2) `chrome.storage.sync` could sync statuses automatically through the browser account (~100 KB ≈ a few thousand titles; check whether Opera GX syncs extension storage, and Chrome ↔ Opera won't sync with each other); 3) Simkl/Trakt sync (V2.1) across browsers and devices |
+| Cross-browser / cross-device data (question 2026-11-28) | Low (rare; backup planned in §7.2) | Data lives in one browser's IndexedDB: switching browser or PC starts empty. 1) JSON export/import (V1.1) covers it by hand; 2) `chrome.storage.sync` could sync statuses automatically through the browser account (~100 KB ≈ a few thousand titles; check whether Opera GX syncs extension storage, and Chrome ↔ Opera won't sync with each other); 3) Simkl/Trakt sync (V2.1) across browsers and devices |
 | Keyboard shortcut (toggle status on hovered tile) | Low | `chrome.commands` |
 | Sync (Simkl or Trakt, opt-in) | Medium | **Decide at V2.** Simkl supports PKCE (no secret in the extension); Trakt's free tier has a 250-item watchlist cap (§15.1) |
 | **Statistics dashboard** | Medium | Movies watched, series completed, avg rating, genres, per year, recent. Only show viewing time when runtime + progress data is reliable (an imported row ≠ watched in full). Yearly recap ("Wrapped") as a fun extra |
@@ -486,6 +486,36 @@ The diagnostic match fields (`matchMethod`, `titleMatched`, `yearMatched`) expla
 - Migrations must preserve existing watched data; test them.
 - **JSON export/import** with a version field; validate imports, handle duplicates/conflicts (e.g. keep newest, never downgrade `source: 'user'`).
 - **Recovery path:** automatic backup snapshot before a migration or import; restore option in the dashboard.
+
+#### Backup plan (export / import) — planned 2026-11-28, **deferred**
+
+**Not now.** Build it once the user-data schema has settled: after viewer profiles (UI), match corrections (`matches` store) and the watchlist decision. A backup format written before then would need migrating itself. Low priority: switching browser or PC is rare, and the Prime history import already rebuilds most statuses (only manual ones would be lost).
+
+**What goes in the file** (user data only; everything else can be rebuilt):
+
+| Data | Where now | In the backup |
+|---|---|---|
+| Viewer profiles | `wtw-user` → `profiles` | Yes |
+| Statuses | `wtw-user` → `watched` (per profile, per IMDb id: status, source, dates, service + service id) | Yes, all fields: `source` keeps "manual always wins" working after a restore |
+| Settings | `chrome.storage.local` → `settings` | Yes |
+| Active profile | `chrome.storage.local` → `activeProfile` | Yes (so the same person is selected after a restore) |
+| Match corrections | `wtw-user` → `matches` *(not built yet)* | Yes, when it exists |
+| Watchlist, "seen in catalog", new-season state | *(not built yet)* | Decide when each is built |
+| IMDb data | `wtw-imdb` | **No**: public, ~300 MB, rebuilt with one click |
+| Caches, build status, `watchedRevision` | memory / `chrome.storage.local` | **No**: runtime state |
+
+**File format:** one JSON file, `worth-the-watch-backup-<date>.json`, with a header: `{ app: "worth-the-watch", backupFormat: 1, exportedAt, extensionVersion, userDbVersion }`, then one array per store. A `backupFormat` of its own (separate from the Dexie version) so an old backup can be read by a newer extension: each format bump gets an upgrade step, tested like the database migrations.
+
+**Import rules:**
+1. Validate the whole file first (Zod schema per `backupFormat`); refuse anything malformed, with a clear message. Never trust the file: it may be edited or from someone else.
+2. **Preview** before writing: "312 statuses (290 new, 18 differ, 4 same), 2 profiles, settings".
+3. **Merge, don't replace** (default): per profile + IMDb id, the same rules as live writes (`setStatus`): a manual status beats an automatic one; between two of the same kind, the newest `updatedAt` wins. Profiles matched by id; a profile only in the file is added. Option "replace everything" for a clean restore (asks for confirmation).
+4. **Snapshot first:** before importing, export the current data automatically (kept locally, "undo import" in the dashboard).
+5. Idempotent: importing the same file twice changes nothing.
+
+**Where:** dashboard → Data management: "Export backup" (download, no permission needed) and "Import backup" (file picker). Mention in the privacy text that the file contains your viewing history.
+
+**Later, on top of the same format:** automatic sync (`chrome.storage.sync` or Simkl/Trakt, see the Later table) can reuse the merge rules; the backup file stays the manual fallback.
 
 ### 7.3 Title matching strategy
 
@@ -814,7 +844,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 **V1.1 — Data (week 3)**
 - [x] Prime watch-history page import (preview, idempotent): panel on `/settings/watch-history` (`src/content/history-import.ts`, reader `src/content/adapters/prime-history.ts`). Page data + a small in-page `fetch` hook for older history (`prime-history-hook.js`); "Load full history" scrolls the page. Films → Watched; series → Watching, or Watched for the ones ticked as finished in the review list (pre-ticked when IMDb says the series ended AND the history covers every season, ≥80% of its episodes: needs the episodes file, `DATASET_FORMAT` 2, tracking mode only); only confident matches; `IMDb ?` / not found are listed and skipped. *Built against the structure described by a public-domain exporter; live check + real fixture still to do*
 - [ ] Manual match correction (edit IMDb ID)
-- [ ] JSON export/import with validation + pre-import backup
+- [ ] JSON export/import with validation + pre-import backup — **deferred** until the user-data schema has settled (plan in §7.2, "Backup plan")
 - [ ] Wikidata bulk ID mapping (verify Prime/Disney+ property numbers; Netflix = P1874)
 - [x] Auto *Watching* from Prime "Continue watching" progress bars (any progress > 0 on a confident match; reported once per title per page, `status:auto`). Automatic sources only move a status forward (none → Watching → Watched) and never touch a manual status or Not interested (`setStatus`)
 
