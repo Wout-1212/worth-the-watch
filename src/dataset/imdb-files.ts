@@ -23,6 +23,15 @@ export function tconstToId(tconst: string): number {
   return /^tt\d+$/.test(tconst) ? Number(tconst.slice(2)) : NaN;
 }
 
+/**
+ * The IMDb id in what a user pasted: "https://www.imdb.com/title/tt0816692/?ref_=…",
+ * "m.imdb.com/title/tt0816692", or just "tt0816692". null when there is none.
+ */
+export function parseImdbId(text: string): string | null {
+  const m = /(?:^|[^a-z0-9])(tt\d{7,})(?![0-9])/i.exec(text.trim());
+  return m ? m[1]!.toLowerCase() : null;
+}
+
 /** 903747 -> "tt0903747". IMDb pads to at least 7 digits. */
 export function idToTconst(id: number): string {
   return 'tt' + String(id).padStart(7, '0');

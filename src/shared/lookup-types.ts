@@ -4,9 +4,13 @@
  * extension's IndexedDB, so every lookup goes through the background.
  */
 
+export type StreamingService = 'netflix' | 'prime' | 'disney';
+
 export interface TileQuery {
   /** Identifies the query in the answer (Prime id, or title/type/year). */
   key: string;
+  /** Which site asks: the user's match fixes are per service. */
+  service: StreamingService;
   title: string;
   altTitles: string[];
   type?: 'movie' | 'series';
@@ -43,7 +47,7 @@ export interface StatusChange {
   tconst: string;
   /** `null` clears the status. */
   status: WatchStatus | null;
-  service: 'netflix' | 'prime' | 'disney';
+  service: StreamingService;
   serviceId?: string;
 }
 
@@ -59,8 +63,8 @@ export interface AutoStatusChange extends StatusChange {
 export type TileLookup =
   /** No IMDb data built yet. */
   | { key: string; state: 'noData' }
-  /** No IMDb title with this name (and type/year). */
-  | { key: string; state: 'none' }
+  /** No IMDb title with this name (and type/year), or the user said "not on IMDb" (`fixed`). */
+  | { key: string; state: 'none'; fixed?: boolean }
   /** `rated`: shown as a fact. `uncertain`: shown as `IMDb ?`, `match` is only the best guess. */
   | {
       key: string;
@@ -70,4 +74,22 @@ export type TileLookup =
       /** Why this candidate (diagnostics). */
       reason: string;
       candidates: number;
+      /** The user fixed this match (always `rated`). */
+      fixed?: boolean;
     };
+
+/**
+ * The user's fix for a title on a service: "this is tt1234567", or "this
+ * isn't on IMDb" (`tconst: null`). Applies to every tile with the same
+ * cleaned title and type on that service (all rows, all seasons).
+ */
+export interface MatchFixRequest {
+  service: StreamingService;
+  type?: 'movie' | 'series';
+  /** The cleaned title the matcher searched for ("Reacher"). */
+  title: string;
+  /** As the site shows it ("Reacher - Season 2"), for the dashboard list. */
+  rawTitle: string;
+  serviceId?: string;
+  tconst: string | null;
+}

@@ -6,7 +6,8 @@ import {
   recoverInterruptedBuild,
   startBuild,
 } from '@/background/dataset-build';
-import { lookupTiles } from '@/background/lookup';
+import { lookupTiles, previewTitle } from '@/background/lookup';
+import { clearMatchFix, saveMatchFix } from '@/background/match-fixes';
 import { applyAutoStatuses, getTileStatuses, setTileStatus } from '@/background/watched';
 import { onMessage } from '@/shared/messaging';
 
@@ -22,6 +23,9 @@ export default defineBackground(() => {
   onMessage('status:get', ({ data }) => getTileStatuses(data));
   onMessage('status:set', ({ data }) => setTileStatus(data));
   onMessage('status:auto', ({ data }) => applyAutoStatuses(data));
+  onMessage('match:preview', ({ data }) => previewTitle(data));
+  onMessage('match:set', ({ data }) => saveMatchFix(data));
+  onMessage('match:clear', ({ data }) => clearMatchFix(data));
 
   browser.runtime.onInstalled.addListener(({ reason }) => {
     // First install: open the dashboard so the IMDb data can be downloaded.

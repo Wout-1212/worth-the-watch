@@ -5,6 +5,7 @@ import {
   mergeEntries,
   planImport,
   seriesOf,
+  toQuery,
   type ImportPlan,
   startHistoryImport,
   type HistoryImport,
@@ -99,6 +100,16 @@ describe('planImport + importChanges', () => {
 
   it('notices when the IMDb data is missing', () => {
     expect(planImport([entry('a', 'movie')], [{ key: 'a', state: 'noData' }]).noData).toBe(true);
+  });
+});
+
+describe('toQuery', () => {
+  it("asks with the service, so the user's match fixes apply to the import too", () => {
+    expect(toQuery(entry('film', 'movie'), 'prime')).toMatchObject({
+      key: 'film',
+      service: 'prime',
+      type: 'movie',
+    });
   });
 });
 

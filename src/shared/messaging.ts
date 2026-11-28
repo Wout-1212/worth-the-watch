@@ -2,6 +2,8 @@ import { defineExtensionMessaging } from '@webext-core/messaging';
 import type { BuildEvent } from './dataset-status';
 import type {
   AutoStatusChange,
+  MatchedTitle,
+  MatchFixRequest,
   StatusChange,
   TileLookup,
   TileQuery,
@@ -17,6 +19,7 @@ import type {
  *   offscreen ──build:event──▶ background (writes datasetStatus)
  *   content script ──tiles:lookup──▶ background (matcher + IMDb DB) ──▶ answers
  *   content script ──status:get/set──▶ background (user DB, active profile)
+ *   content script / dashboard ──match:preview/set/clear──▶ background (match fixes)
  */
 interface ProtocolMap {
   'tiles:lookup'(queries: TileQuery[]): TileLookup[];
@@ -25,6 +28,11 @@ interface ProtocolMap {
   'status:set'(change: StatusChange): void;
   /** Detected statuses (progress bars, history import); answers how many actually changed. */
   'status:auto'(changes: AutoStatusChange[]): number;
+  /** The title an IMDb id points to (in the local data), to preview a match fix. */
+  'match:preview'(tconst: string): MatchedTitle | null;
+  'match:set'(fix: MatchFixRequest): void;
+  /** Undo a fix (key from matchFixKey). */
+  'match:clear'(key: string): void;
   'dataset:start'(): void;
   'dataset:cancel'(): void;
   /** `episodes`: also read IMDb's episodes file ("ratings + tracking" mode). */

@@ -82,9 +82,10 @@ export function mergeEntries(into: Map<string, HistoryEntry>, entries: HistoryEn
   return added;
 }
 
-export function toQuery(entry: HistoryEntry): TileQuery {
+export function toQuery(entry: HistoryEntry, service: ServiceId): TileQuery {
   return {
     key: entry.key,
+    service,
     title: entry.title,
     altTitles: entry.altTitles,
     type: entry.type,
@@ -372,7 +373,9 @@ export function startHistoryImport({
       const list = [...entries.values()];
       const answers: TileLookup[] = [];
       for (let i = 0; i < list.length; i += LOOKUP_BATCH) {
-        answers.push(...(await lookup(list.slice(i, i + LOOKUP_BATCH).map(toQuery))));
+        answers.push(
+          ...(await lookup(list.slice(i, i + LOOKUP_BATCH).map((e) => toQuery(e, service)))),
+        );
       }
       const plan = planImport(list, answers);
       // Ended series you saw completely start ticked as finished; the user can untick.

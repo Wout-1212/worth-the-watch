@@ -1,12 +1,17 @@
 // Must come first: installs an in-memory IndexedDB before Dexie is loaded.
 import 'fake-indexeddb/auto';
+import { Dexie } from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { deleteDataset } from '@/db/imdb';
 import {
   countByStatus,
   DEFAULT_PROFILE_ID,
   ensureDefaultProfile,
+  getMatchFix,
+  getMatchFixes,
   getStatuses,
+  removeMatchFix,
+  setMatchFix,
   setStatus,
   userDb,
 } from '@/db/user';
@@ -103,5 +108,69 @@ describe('user database', () => {
     await setStatus(P, 'tt1', 'watched', manual);
     await deleteDataset();
     expect(await getStatuses(P, ['tt1'])).toEqual({ tt1: 'watched' });
+  });
+});
+
+describe('user database upgrade 1 -> 2 (match fixes)', () => {
+  it('keeps every profile and status of a version-1 database', async () => {
+    // A browser that ran the extension before match fixes existed.
+    userDb.close();
+    await Dexie.delete('wtw-user');
+    const v1 = new Dexie('wtw-user');
+    v1.version(1).stores({
+      profiles: 'id',
+      watched: 'key, profileId, tconst, [profileId+status]',
+    });
+    await v1.table('profiles').add({ id: 'default', name: 'Me', createdAt: 1 });
+    await v1.table('watched').add({
+      key: 'default:tt0903747',
+      profileId: 'default',
+      tconst: 'tt0903747',
+      status: 'watched',
+      watchedAt: 5,
+      updatedAt: 5,
+      source: 'manual',
+    });
+    v1.close();
+
+    await userDb.open(); // runs the upgrade
+    expect(userDb.verno).toBe(2);
+    expect(await userDb.profiles.get('default')).toMatchObject({ name: 'Me' });
+    expect(await getStatuses('default', ['tt0903747'])).toEqual({ tt0903747: 'watched' });
+    expect(await userDb.matches.count()).toBe(0); // the new table is there and usable
+  });
+});
+
+describe('match fixes', () => {
+  beforeEach(async () => {
+    await userDb.matches.clear();
+  });
+
+  const base = {
+    key: 'prime:movie:cash truck',
+    service: 'prime' as const,
+    type: 'movie' as const,
+    title: 'Cash Truck',
+    rawTitle: 'Cash Truck',
+  };
+
+  it('stores, replaces and removes a fix', async () => {
+    await setMatchFix({ ...base, tconst: 'tt0400000', serviceId: 'A1' }, 1000);
+    await setMatchFix({ ...base, tconst: 'tt11083552', serviceId: 'A2' }, 2000);
+    expect(await getMatchFix(base.key)).toMatchObject({
+      tconst: 'tt11083552',
+      serviceIds: ['A1', 'A2'],
+      createdAt: 1000,
+      updatedAt: 2000,
+      source: 'user',
+    });
+    expect(await getMatchFixes()).toHaveLength(1);
+    await removeMatchFix(base.key);
+    expect(await getMatchFix(base.key)).toBeUndefined();
+  });
+
+  it('stores "not on IMDb" as a fix without an id', async () => {
+    await setMatchFix({ ...base, tconst: null });
+    expect((await getMatchFix(base.key))?.tconst).toBeNull();
   });
 });

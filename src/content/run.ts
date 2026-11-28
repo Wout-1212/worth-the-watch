@@ -5,7 +5,7 @@ import { UI_LOCALE } from '@/shared/locale';
 import { sendMessage } from '@/shared/messaging';
 import { DEFAULT_SETTINGS, settings, type Settings } from '@/shared/settings';
 import type { TileLookup } from '@/shared/lookup-types';
-import { watchedRevision } from '@/shared/user-state';
+import { matchesRevision, watchedRevision } from '@/shared/user-state';
 import type { SiteAdapter, TileInfo } from './adapters/types';
 import { badgeView, canHaveStatus, removeAllBadges, renderBadge, type BadgeOptions } from './badge';
 import { startHistoryImport, type HistoryImport } from './history-import';
@@ -89,6 +89,8 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
         cardContexts.set(host, {
           result,
           siteTitle: tile.title,
+          rawTitle: tile.rawTitle,
+          ...(tile.type && { type: tile.type }),
           service: adapter.service,
           ...(tile.serviceId && { serviceId: tile.serviceId }),
         });
@@ -103,6 +105,9 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     options: cardOptions,
     statusOf: (tconst) => statuses.get(tconst),
     setStatus: (change) => statuses.set(change),
+    previewMatch: (tconst) => sendMessage('match:preview', tconst),
+    saveMatch: (fix) => sendMessage('match:set', fix),
+    clearMatch: (key) => sendMessage('match:clear', key),
   });
 
   // Settings can change while the page is open (dashboard in another tab).
@@ -144,6 +149,12 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
   // A status changed (in this tab or another one): re-read the statuses on this page.
   const unwatchRevision = watchedRevision.watch(() => void statuses.refresh());
 
+  // A match was fixed or undone (in this tab or another one): look the tiles up again.
+  const unwatchMatches = matchesRevision.watch(() => {
+    watcher.relookup();
+    card.refresh();
+  });
+
   console.info(`[Worth The Watch] ${adapter.service}: watching for tiles (${buildLabel()})`);
   if (import.meta.env.DEV) logTiles(adapter);
 
@@ -155,6 +166,7 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     clearTimeout(redrawTimer);
     unwatchSettings();
     unwatchRevision();
+    unwatchMatches();
     removeAllBadges(document);
   });
 }

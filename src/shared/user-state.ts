@@ -21,3 +21,9 @@ export const watchedRevision = storage.defineItem<number>('local:watchedRevision
   fallback: 0,
   version: 1,
 });
+
+/** Bumped after every match fix change: tabs look their tiles up again. */
+export const matchesRevision = storage.defineItem<number>('local:matchesRevision', {
+  fallback: 0,
+  version: 1,
+});

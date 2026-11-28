@@ -32,6 +32,8 @@ export interface Watcher {
   stop(): void;
   /** Render every known tile again (e.g. after a settings change). */
   rerender(): void;
+  /** Ask the background again for every tile already answered (e.g. after a match fix). */
+  relookup(): void;
 }
 
 /** Same title in several rows -> one lookup. Prime ids differ per season, titles don't. */
@@ -88,6 +90,7 @@ export function startWatcher(options: WatcherOptions): Watcher {
       waiting.set(key, new Set([el]));
       pending.set(key, {
         key,
+        service: adapter.service,
         title: tile.title,
         altTitles: tile.altTitles,
         ...(tile.type && { type: tile.type }),
@@ -152,6 +155,14 @@ export function startWatcher(options: WatcherOptions): Watcher {
     },
     rerender() {
       for (const el of tiles.keys()) show(el);
+    },
+    relookup() {
+      // Only tiles that were looked up before: the rest still waits to come near the screen.
+      const answered = new Set(results.keys());
+      results.clear();
+      for (const el of tiles.keys()) {
+        if (el.isConnected && answered.has(keyOf.get(el) ?? '')) request(el);
+      }
     },
   };
 }

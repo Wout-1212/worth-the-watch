@@ -89,6 +89,28 @@ describe('startWatcher', () => {
     findTiles.mockRestore();
   });
 
+  it('asks again for every answered tile after a match fix (relookup)', async () => {
+    const doc = loadFixture('home-page');
+    const lookup = vi.fn(async (queries: TileQuery[]) => queries.map(answer));
+    watcher = startWatcher({
+      adapter: primeAdapter,
+      root: doc,
+      lookup,
+      render: () => {},
+      lazy: false,
+      batchMs: 5,
+    });
+    await settle();
+    const first = new Set(lookup.mock.calls.flatMap(([qs]) => qs.map((q) => q.key)));
+    expect(lookup.mock.calls[0]![0][0]!.service).toBe('prime');
+
+    lookup.mockClear();
+    watcher.relookup();
+    await settle();
+    const again = new Set(lookup.mock.calls.flatMap(([qs]) => qs.map((q) => q.key)));
+    expect(again).toEqual(first);
+  });
+
   it('keeps working after a failed lookup and stops cleanly', async () => {
     const doc = loadFixture('detail-movie-page');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

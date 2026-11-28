@@ -1,5 +1,5 @@
 import { Dexie, type Table } from 'dexie';
-import type { StatusSource, WatchStatus } from '@/shared/lookup-types';
+import type { StatusSource, StreamingService, WatchStatus } from '@/shared/lookup-types';
 
 /**
  * The user database: everything personal (watched statuses, viewer profiles,
@@ -30,9 +30,27 @@ export interface WatchedRecord {
   source: StatusSource;
 }
 
+/** A user's match fix (docs/PROJECT.md §7.1). Shared by all profiles: it's about the title, not the viewer. */
+export interface MatchFixRecord {
+  /** matchFixKey(service, type, title) */
+  key: string;
+  service: StreamingService;
+  type?: 'movie' | 'series';
+  title: string;
+  rawTitle: string;
+  /** null = "not on IMDb": no badge. */
+  tconst: string | null;
+  source: 'user';
+  /** Service ids of the tiles it was set from (diagnostics; the fix applies by title). */
+  serviceIds: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 class UserDatabase extends Dexie {
   profiles!: Table<ProfileRecord, string>;
   watched!: Table<WatchedRecord, string>;
+  matches!: Table<MatchFixRecord, string>;
 
   constructor() {
     super('wtw-user');
@@ -41,6 +59,8 @@ class UserDatabase extends Dexie {
       profiles: 'id',
       watched: 'key, profileId, tconst, [profileId+status]',
     });
+    // 2 (2026-11-28): the user's match fixes. Adding a table keeps all existing data.
+    this.version(2).stores({ matches: 'key, updatedAt' });
   }
 }
 
@@ -143,4 +163,45 @@ export async function countByStatus(profileId: string): Promise<Record<WatchStat
     count('not_interested'),
   ]);
   return { watching, watched, not_interested: notInterested };
+}
+
+/** All match fixes, newest first. */
+export async function getMatchFixes(): Promise<MatchFixRecord[]> {
+  return userDb.matches.orderBy('updatedAt').reverse().toArray();
+}
+
+export async function getMatchFix(key: string): Promise<MatchFixRecord | undefined> {
+  return userDb.matches.get(key);
+}
+
+/** Save a fix; a second fix for the same title replaces the first (keeping when it was created). */
+export async function setMatchFix(
+  fix: Omit<MatchFixRecord, 'source' | 'createdAt' | 'updatedAt' | 'serviceIds'> & {
+    serviceId?: string;
+  },
+  now = Date.now(),
+): Promise<MatchFixRecord> {
+  return userDb.transaction('rw', userDb.matches, async () => {
+    const existing = await userDb.matches.get(fix.key);
+    const ids = new Set(existing?.serviceIds ?? []);
+    if (fix.serviceId) ids.add(fix.serviceId);
+    const record: MatchFixRecord = {
+      key: fix.key,
+      service: fix.service,
+      ...(fix.type && { type: fix.type }),
+      title: fix.title,
+      rawTitle: fix.rawTitle,
+      tconst: fix.tconst,
+      source: 'user',
+      serviceIds: [...ids],
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    await userDb.matches.put(record);
+    return record;
+  });
+}
+
+export async function removeMatchFix(key: string): Promise<void> {
+  await userDb.matches.delete(key);
 }

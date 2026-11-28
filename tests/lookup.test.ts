@@ -39,9 +39,9 @@ describe('lookupTiles', () => {
   });
 
   it('answers noData before the first build', async () => {
-    expect(await lookupTiles([{ key: 'a', title: 'Interstellar', altTitles: [] }])).toEqual([
-      { key: 'a', state: 'noData' },
-    ]);
+    expect(
+      await lookupTiles([{ key: 'a', service: 'prime', title: 'Interstellar', altTitles: [] }]),
+    ).toEqual([{ key: 'a', state: 'noData' }]);
   });
 
   it('answers rated, uncertain and none per tile, keyed by the query key', async () => {
@@ -52,9 +52,9 @@ describe('lookupTiles', () => {
     ]);
 
     const [rated, uncertain, none] = await lookupTiles([
-      { key: 'a', title: 'Interstellar', altTitles: [], type: 'movie' },
-      { key: 'b', title: 'The Office', altTitles: [], type: 'movie' },
-      { key: 'c', title: 'Not On IMDb', altTitles: [] },
+      { key: 'a', service: 'prime', title: 'Interstellar', altTitles: [], type: 'movie' },
+      { key: 'b', service: 'prime', title: 'The Office', altTitles: [], type: 'movie' },
+      { key: 'c', service: 'prime', title: 'Not On IMDb', altTitles: [] },
     ]);
 
     expect(rated).toMatchObject({
@@ -77,12 +77,14 @@ describe('lookupTiles', () => {
 
   it('uses the new data after a rebuild (cache is per dataset)', async () => {
     await build([entry(10, 'Old Name', 5000)]);
-    expect((await lookupTiles([{ key: 'a', title: 'New Name', altTitles: [] }]))[0]!.state).toBe(
-      'none',
-    );
+    expect(
+      (await lookupTiles([{ key: 'a', service: 'prime', title: 'New Name', altTitles: [] }]))[0]!
+        .state,
+    ).toBe('none');
     await build([entry(20, 'New Name', 5000)]);
-    expect((await lookupTiles([{ key: 'a', title: 'New Name', altTitles: [] }]))[0]!.state).toBe(
-      'rated',
-    );
+    expect(
+      (await lookupTiles([{ key: 'a', service: 'prime', title: 'New Name', altTitles: [] }]))[0]!
+        .state,
+    ).toBe('rated');
   });
 });

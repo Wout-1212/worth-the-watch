@@ -93,3 +93,23 @@ historyDoneNote: Statuses you set yourself were left alone. Importing again is s
 historyNoData: Download the IMDb data in the dashboard first.
 historyFailed: 'Something went wrong: $1'
 historyClose: Close
+
+cardConfirmGuess: Yes, that's it
+cardFixMatch: Fix match…
+cardNotOnImdb: Not on IMDb
+cardWrongTitle: Wrong title? Fix
+cardFixedByYou: Matched by you
+cardUndoFix: Undo
+cardFixPrompt: Paste the right IMDb link (or an id like tt0816692)
+cardFixInvalid: That isn't an IMDb title link. It looks like imdb.com/title/tt… or tt0816692.
+cardFixNotInData: This title isn't in the IMDb data (it may have fewer than 10 votes).
+cardFixFound: 'Found: $1'
+cardFixSave: Save
+cardFixCancel: Cancel
+
+fixesHeading: Your match fixes
+fixesEmpty: No fixes yet. Hover a badge on a streaming site to fix a wrong match.
+fixesNotOnImdb: Not on IMDb
+fixesUnknownTitle: '$1 (not in the IMDb data)'
+fixesUndo: Undo
+fixesHint: A fix applies to every tile with the same title on that service, including all seasons.

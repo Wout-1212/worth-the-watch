@@ -7,7 +7,13 @@ import {
   type HoverCard,
 } from '@/content/hover-card';
 import { badgeView, renderBadge, type BadgeOptions } from '@/content/badge';
-import type { StatusChange, TileLookup, WatchStatus } from '@/shared/lookup-types';
+import type {
+  MatchedTitle,
+  MatchFixRequest,
+  StatusChange,
+  TileLookup,
+  WatchStatus,
+} from '@/shared/lookup-types';
 
 const t = (key: string, subs: string[] = []) => `${key}(${subs.join(',')})`;
 const options: CardOptions = { locale: 'en', tracking: true, t };
@@ -77,6 +83,21 @@ describe('hoverCardView', () => {
   });
 });
 
+describe('hoverCardView: match fix actions', () => {
+  it('offers confirm, fix and not-on-IMDb for a guess', () => {
+    expect(hoverCardView(uncertain, undefined, options)!.fix).toBe('confirm');
+  });
+  it('offers fix and not-on-IMDb when there is no usable guess', () => {
+    expect(hoverCardView(weak, undefined, options)!.fix).toBe('fixOnly');
+  });
+  it('offers "wrong title" for a confident match, and undo for the user\'s own fix', () => {
+    expect(hoverCardView(rated, undefined, options)!.fix).toBe('wrong');
+    expect(hoverCardView({ ...rated, fixed: true } as TileLookup, undefined, options)!.fix).toBe(
+      'fixed',
+    );
+  });
+});
+
 describe('startHoverCard', () => {
   const badgeOptions: BadgeOptions = {
     minVotes: 100,
@@ -89,6 +110,9 @@ describe('startHoverCard', () => {
   let statuses: Map<string, WatchStatus>;
   let setStatus: ReturnType<typeof vi.fn<(c: StatusChange) => Promise<void>>>;
   let contexts: WeakMap<HTMLElement, CardContext>;
+  let previewMatch: ReturnType<typeof vi.fn<(t: string) => Promise<MatchedTitle | null>>>;
+  let saveMatch: ReturnType<typeof vi.fn<(f: MatchFixRequest) => Promise<void>>>;
+  let clearMatch: ReturnType<typeof vi.fn<(k: string) => Promise<void>>>;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -98,12 +122,20 @@ describe('startHoverCard', () => {
       if (c.status) statuses.set(c.tconst, c.status);
       else statuses.delete(c.tconst);
     });
+    previewMatch = vi.fn(async (tconst: string) =>
+      tconst === 'tt11083552' ? { ...match, tconst, title: 'Wrath of Man', year: 2021 } : null,
+    );
+    saveMatch = vi.fn(async () => {});
+    clearMatch = vi.fn(async () => {});
     card = startHoverCard({
       doc: document,
       contextOf: (h) => contexts.get(h),
       options: () => options,
       statusOf: (tc) => statuses.get(tc),
       setStatus,
+      previewMatch,
+      saveMatch,
+      clearMatch,
     });
   });
 
@@ -117,7 +149,14 @@ describe('startHoverCard', () => {
     const anchor = document.createElement('div');
     document.body.append(anchor);
     const host = renderBadge(anchor, badgeView(result, badgeOptions))!;
-    contexts.set(host, { result, siteTitle: 'Interstellar', service: 'prime', serviceId: 'p1' });
+    contexts.set(host, {
+      result,
+      siteTitle: 'Interstellar',
+      rawTitle: 'Interstellar (4K UHD)',
+      type: 'movie',
+      service: 'prime',
+      serviceId: 'p1',
+    });
     return host;
   };
   // The card lives inside a badge's shadow root (or on the body as a fallback).
@@ -205,7 +244,7 @@ describe('startHoverCard', () => {
     hover(host);
     vi.advanceTimersByTime(300);
     expect(isOpen()).toBe(true);
-    expect(cardHost()!.shadowRoot!.querySelector('button')).toBeNull();
+    expect(cardHost()!.shadowRoot!.querySelector('[data-action="status"]')).toBeNull();
   });
 
   it('opens inside the badge, so the site still sees the pointer on its tile', () => {
@@ -233,6 +272,90 @@ describe('startHoverCard', () => {
     host.remove();
     vi.advanceTimersByTime(50);
     expect(isOpen()).toBe(false);
+  });
+
+  const shadow = () => cardHost()!.shadowRoot!;
+  const action = (name: string) => shadow().querySelector<HTMLElement>(`[data-action="${name}"]`);
+  const open = (result: TileLookup = rated) => {
+    const host = badge(result);
+    hover(host);
+    vi.advanceTimersByTime(300);
+    return host;
+  };
+  const type = async (text: string) => {
+    const input = shadow().querySelector('input')!;
+    input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await vi.advanceTimersByTimeAsync(300);
+  };
+
+  it("confirms a guess as the user's fix in one click", () => {
+    open(uncertain);
+    action('confirm')!.click();
+    expect(saveMatch).toHaveBeenCalledWith({
+      service: 'prime',
+      type: 'movie',
+      title: 'Interstellar',
+      rawTitle: 'Interstellar (4K UHD)',
+      serviceId: 'p1',
+      tconst: 'tt0816692',
+    });
+  });
+
+  it('marks a title "not on IMDb"', () => {
+    open(uncertain);
+    action('not-on-imdb')!.click();
+    expect(saveMatch).toHaveBeenCalledWith(expect.objectContaining({ tconst: null }));
+  });
+
+  it("undoes the user's own fix", () => {
+    open({ ...rated, fixed: true } as TileLookup);
+    action('undo')!.click();
+    expect(clearMatch).toHaveBeenCalledWith('prime:movie:interstellar');
+  });
+
+  it('fixes a wrong match by pasting an IMDb link, with a preview first', async () => {
+    open();
+    action('fix')!.click();
+    expect(shadow().querySelector('input')).not.toBeNull();
+    expect((action('save') as HTMLButtonElement).disabled).toBe(true);
+
+    await type('not a link');
+    expect(shadow().querySelector('.result')!.textContent).toBe('cardFixInvalid()');
+
+    await type('https://www.imdb.com/title/tt0000001/');
+    expect(shadow().querySelector('.result')!.textContent).toBe('cardFixNotInData()');
+
+    await type('https://www.imdb.com/title/tt11083552/?ref_=x');
+    expect(shadow().querySelector('.result')!.textContent).toBe(
+      'cardFixFound(Wrath of Man (2021))',
+    );
+    action('save')!.click();
+    expect(saveMatch).toHaveBeenCalledWith(expect.objectContaining({ tconst: 'tt11083552' }));
+  });
+
+  it('stays open while the fix form is open, even when the pointer leaves', async () => {
+    const host = open();
+    action('fix')!.click();
+    leave(host);
+    vi.advanceTimersByTime(1000);
+    expect(isOpen()).toBe(true);
+  });
+
+  it("keeps typing away from the site's keyboard shortcuts; Escape closes the form", () => {
+    const siteKeys = vi.fn();
+    document.addEventListener('keydown', siteKeys);
+    open();
+    action('fix')!.click();
+    const input = shadow().querySelector('input')!;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true, composed: true }));
+    expect(siteKeys).not.toHaveBeenCalled();
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }),
+    );
+    expect(shadow().querySelector('input')).toBeNull();
+    expect(isOpen()).toBe(true); // the form closed, not the card
+    document.removeEventListener('keydown', siteKeys);
   });
 
   it('closes on Escape', () => {

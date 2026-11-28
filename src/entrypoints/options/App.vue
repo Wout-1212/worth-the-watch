@@ -4,6 +4,7 @@ import { useSettings } from '@/composables/useSettings';
 import { buildLabel } from '@/shared/build-info';
 import type { Mode } from '@/shared/settings';
 import DatasetCard from './DatasetCard.vue';
+import MatchFixesCard from './MatchFixesCard.vue';
 
 const { settings, update } = useSettings();
 const build = buildLabel();
@@ -56,6 +57,8 @@ function onDimWatchedChange(event: Event): void {
         <span>{{ i18n.t('settingsDimWatched') }}</span>
       </label>
     </section>
+
+    <MatchFixesCard />
 
     <footer class="credits">
       <p>{{ i18n.t('creditImdb') }}</p>

@@ -1,8 +1,9 @@
-import { idToTconst } from '@/dataset/imdb-files';
+import { idToTconst, tconstToId } from '@/dataset/imdb-files';
 import { kindOf, maskToGenres, type TitleEntry } from '@/dataset/model';
 import { findIdsByTitleIn, findTitleIn, getDatasetInfo, type Slot } from '@/db/imdb';
 import { matchTitle, type MatchLookups, type MatchResult } from '@/matching/match';
 import type { MatchedTitle, TileLookup, TileQuery } from '@/shared/lookup-types';
+import { fixFor } from './match-fixes';
 
 /**
  * Answers the content scripts' tile lookups: matcher + IMDb database.
@@ -76,5 +77,36 @@ export async function lookupTiles(queries: TileQuery[]): Promise<TileLookup[]> {
   const info = await getDatasetInfo();
   if (!info) return queries.map((q) => ({ key: q.key, state: 'noData' }));
   const lookups = lookupsFor(info.active, info.builtAt);
-  return Promise.all(queries.map(async (q) => toLookup(q.key, await matchTitle(q, lookups))));
+  return Promise.all(
+    queries.map(async (q): Promise<TileLookup> => {
+      // The user's fix wins over the matcher.
+      const fix = await fixFor(q);
+      if (fix?.tconst === null) return { key: q.key, state: 'none', fixed: true };
+      if (fix) {
+        const entry = await lookups.titleById(tconstToId(fix.tconst));
+        // Not in this dataset (any more): fall back to the matcher.
+        if (entry) {
+          return {
+            key: q.key,
+            state: 'rated',
+            match: toMatched(entry),
+            confidence: 1,
+            reason: 'fixed by you',
+            candidates: 1,
+            fixed: true,
+          };
+        }
+      }
+      return toLookup(q.key, await matchTitle(q, lookups));
+    }),
+  );
+}
+
+/** What an IMDb id the user pasted points to, before they save a fix. null = not in the data. */
+export async function previewTitle(tconst: string): Promise<MatchedTitle | null> {
+  const info = await getDatasetInfo();
+  const id = tconstToId(tconst);
+  if (!info || !Number.isFinite(id)) return null;
+  const entry = await lookupsFor(info.active, info.builtAt).titleById(id);
+  return entry ? toMatched(entry) : null;
 }

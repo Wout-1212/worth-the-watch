@@ -1,5 +1,13 @@
-import type { StatusChange, TileLookup, WatchStatus } from '@/shared/lookup-types';
+import { parseImdbId } from '@/dataset/imdb-files';
+import type {
+  MatchedTitle,
+  MatchFixRequest,
+  StatusChange,
+  TileLookup,
+  WatchStatus,
+} from '@/shared/lookup-types';
 import { WATCH_STATUSES } from '@/shared/lookup-types';
+import { matchFixKey } from '@/shared/match-fix-key';
 import type { ServiceId } from './adapters/types';
 import {
   canHaveStatus,
@@ -12,12 +20,13 @@ import { BADGE_HOST_CLASS, CARD_HOST_CLASS } from './own-nodes';
 
 /**
  * The card that opens when you hover a badge: what we matched (title, year,
- * type, runtime, genres, votes), a link to IMDb and the status buttons.
+ * type, runtime, genres, votes), a link to IMDb, the status buttons, and the
+ * match fix (confirm a guess, paste the right IMDb link, or "not on IMDb").
  *
- * There is ONE card per page, on `document.body` with `position: fixed`:
- * tile rows clip their overflow (a card inside the tile would be cut off),
- * and hundreds of hidden cards would be wasted DOM. Hovering is detected by
- * event delegation on the document, so badges need no listeners of their own.
+ * There is ONE card per page (hundreds of hidden cards would be wasted DOM),
+ * moved into the hovered badge so the site keeps its own hover preview open
+ * (see `mount`). Hovering is detected by event delegation on the document,
+ * so badges need no listeners of their own.
  */
 
 export type CardMessage =
@@ -30,6 +39,18 @@ export type CardMessage =
   | 'cardOpenImdb'
   | 'cardSearchImdb'
   | 'cardStatusClear'
+  | 'cardConfirmGuess'
+  | 'cardFixMatch'
+  | 'cardNotOnImdb'
+  | 'cardWrongTitle'
+  | 'cardFixedByYou'
+  | 'cardUndoFix'
+  | 'cardFixPrompt'
+  | 'cardFixInvalid'
+  | 'cardFixNotInData'
+  | 'cardFixFound'
+  | 'cardFixSave'
+  | 'cardFixCancel'
   | StatusMessage;
 
 export interface CardOptions {
@@ -56,6 +77,12 @@ export interface CardView {
   link: { href: string; label: string };
   /** `null`: no status buttons (uncertain match, or ratings-only mode). */
   statuses: CardStatusButton[] | null;
+  /**
+   * Match-fix actions: `confirm` (a guess: "yes, that's it", fix, not on IMDb),
+   * `fixOnly` (no usable guess: fix, not on IMDb), `wrong` (a confident match:
+   * "wrong title? fix"), `fixed` (the user's own fix: undo).
+   */
+  fix: 'confirm' | 'fixOnly' | 'wrong' | 'fixed';
 }
 
 const IMDB = 'https://www.imdb.com';
@@ -84,6 +111,7 @@ export function hoverCardView(
       rating: '',
       link: search,
       statuses: null,
+      fix: 'fixOnly',
     };
   }
 
@@ -107,6 +135,7 @@ export function hoverCardView(
       rating,
       link: search,
       statuses: null,
+      fix: 'confirm',
     };
   }
   return {
@@ -122,15 +151,27 @@ export function hoverCardView(
           active: s === status,
         }))
       : null,
+    fix: result.fixed ? 'fixed' : 'wrong',
   };
 }
 
 /** What the card needs to know about the tile under a badge. */
 export interface CardContext {
   result: TileLookup;
+  /** The cleaned title the matcher searched for: a fix applies to this title. */
   siteTitle: string;
+  /** As the site shows it, for the dashboard's list of fixes. */
+  rawTitle: string;
+  type?: 'movie' | 'series';
   service: ServiceId;
   serviceId?: string;
+}
+
+/** The "paste the right IMDb link" form, while it's open. */
+interface EditState {
+  value: string;
+  preview: MatchedTitle | null;
+  error: string;
 }
 
 export interface HoverCardOptions {
@@ -140,8 +181,14 @@ export interface HoverCardOptions {
   options: () => CardOptions;
   statusOf: (tconst: string) => WatchStatus | undefined;
   setStatus: (change: StatusChange) => Promise<void>;
+  /** What an IMDb id points to (local data); null = not in it. */
+  previewMatch: (tconst: string) => Promise<MatchedTitle | null>;
+  saveMatch: (fix: MatchFixRequest) => Promise<void>;
+  clearMatch: (key: string) => Promise<void>;
   openDelay?: number;
   closeDelay?: number;
+  /** Wait after typing before looking the pasted id up. */
+  previewDelay?: number;
 }
 
 export interface HoverCard {
@@ -179,10 +226,35 @@ button:hover { background: #3f3f46; }
 button[aria-pressed="true"] { border-color: #f5c518; background: #3f3a1a; color: #fff; }
 .link { color: #f5c518; text-decoration: none; cursor: pointer; }
 .link:hover { text-decoration: underline; }
+.actions { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 8px; }
+.footer { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.quiet {
+  flex: none; padding: 0; border: 0; background: none; color: #a1a1aa;
+  font: 400 12px/1.3 inherit; font-family: inherit; text-decoration: underline;
+}
+.quiet:hover { background: none; color: #e4e4e7; }
+.fixed { color: #a1a1aa; font-size: 12px; }
+.edit { margin: 0 0 8px; }
+.edit label { display: block; margin: 0 0 4px; color: #d4d4d8; }
+input {
+  box-sizing: border-box; width: 100%; padding: 5px 7px; margin: 0 0 4px;
+  border: 1px solid #52525b; border-radius: 6px; background: #18181b; color: #f4f4f5;
+  font: 400 13px/1.3 inherit; font-family: inherit;
+}
+input:focus { outline: 2px solid #f5c518; outline-offset: -1px; }
+.result { min-height: 1.3em; margin: 0 0 6px; font-size: 12px; color: #a1a1aa; }
+.result.error { color: #fca5a5; }
+.result.found { color: #86efac; }
+button.primary { border-color: #f5c518; background: #f5c518; color: #18181b; }
+button.primary:hover { background: #ffd84d; }
+button:disabled { opacity: 0.5; cursor: default; }
 `;
 
 /** Keep clicks in the card from reaching the site (Prime navigates on pointer events). */
 const SWALLOWED = ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick'];
+
+/** Typing in the fix field must not trigger the site's keyboard shortcuts. */
+const KEY_EVENTS = ['keydown', 'keyup', 'keypress', 'input', 'paste', 'copy', 'cut'];
 
 export function startHoverCard({
   doc,
@@ -190,8 +262,12 @@ export function startHoverCard({
   options,
   statusOf,
   setStatus,
+  previewMatch,
+  saveMatch,
+  clearMatch,
   openDelay = 300,
   closeDelay = 200,
+  previewDelay = 250,
 }: HoverCardOptions): HoverCard {
   const win = doc.defaultView ?? window;
   let host: HTMLElement | null = null;
@@ -202,6 +278,9 @@ export function startHoverCard({
 
   let follow: number | undefined; // animation frame while the card is open
   let lastRect = '';
+  /** While the fix form is open the card is pinned: it ignores pointer-leave and scrolling. */
+  let editing: EditState | null = null;
+  let previewTimer: ReturnType<typeof setTimeout> | undefined;
 
   const ensureHost = (): HTMLElement => {
     if (host) return host;
@@ -223,11 +302,103 @@ export function startHoverCard({
     host.addEventListener('pointerenter', () => clearTimeout(closeTimer));
     host.addEventListener('pointerleave', scheduleClose);
     for (const type of SWALLOWED) host.addEventListener(type, onCardEvent);
+    for (const type of KEY_EVENTS) host.addEventListener(type, onKeyEvent);
+    host.addEventListener('input', (e) => onInputEvent(e));
     return host;
   };
 
+  const fail = (what: string) => (err: unknown) =>
+    console.warn(`[Worth The Watch] ${what} failed`, err);
+
+  /** The fix request for the tile under the card, pointing to `tconst`. */
+  const fixRequest = (ctx: CardContext, tconst: string | null): MatchFixRequest => ({
+    service: ctx.service,
+    ...(ctx.type && { type: ctx.type }),
+    title: ctx.siteTitle,
+    rawTitle: ctx.rawTitle,
+    ...(ctx.serviceId && { serviceId: ctx.serviceId }),
+    tconst,
+  });
+
+  const startEditing = () => {
+    editing = { value: '', preview: null, error: '' };
+    if (current) draw(current);
+    host?.shadowRoot?.querySelector('input')?.focus();
+  };
+
+  const stopEditing = () => {
+    clearTimeout(previewTimer);
+    editing = null;
+    if (current) draw(current);
+  };
+
+  /** Look up what was pasted; updates only the result line, so typing keeps focus. */
+  const onFixInput = (value: string) => {
+    if (!editing) return;
+    editing.value = value;
+    editing.preview = null;
+    editing.error = '';
+    updateEditResult();
+    clearTimeout(previewTimer);
+    if (!value.trim()) return;
+    const tconst = parseImdbId(value);
+    const t = options().t;
+    if (!tconst) {
+      editing.error = t('cardFixInvalid');
+      updateEditResult();
+      return;
+    }
+    previewTimer = setTimeout(() => {
+      previewMatch(tconst)
+        .then((found) => {
+          if (!editing || editing.value !== value) return; // typed on meanwhile
+          editing.preview = found;
+          editing.error = found ? '' : t('cardFixNotInData');
+          updateEditResult();
+        })
+        .catch(fail('looking up the IMDb id'));
+    }, previewDelay);
+  };
+
+  const updateEditResult = () => {
+    const root = host?.shadowRoot;
+    if (!root || !editing) return;
+    const line = root.querySelector<HTMLElement>('.result');
+    const save = root.querySelector<HTMLButtonElement>('button[data-action="save"]');
+    const p = editing.preview;
+    if (line) {
+      line.className = `result${editing.error ? ' error' : p ? ' found' : ''}`;
+      line.textContent =
+        editing.error ||
+        (p ? options().t('cardFixFound', [p.year ? `${p.title} (${p.year})` : p.title]) : '');
+    }
+    if (save) save.disabled = !p;
+  };
+
+  const saveEdit = () => {
+    const ctx = current && contextOf(current);
+    if (!ctx || !editing?.preview) return;
+    const request = fixRequest(ctx, editing.preview.tconst);
+    stopEditing();
+    saveMatch(request).catch(fail('saving the match'));
+  };
+
+  function onKeyEvent(event: Event): void {
+    event.stopPropagation(); // not preventDefault: typing has to work
+    if (event.type !== 'keydown') return;
+    const key = (event as KeyboardEvent).key;
+    if (key === 'Escape') {
+      if (editing) stopEditing();
+      else hide();
+    } else if (key === 'Enter' && editing) {
+      saveEdit();
+    }
+  }
+
   function onCardEvent(event: Event): void {
-    event.preventDefault();
+    // The field needs its default behaviour (focus, caret, selection).
+    const onField = (event.composedPath()[0] as Element | undefined)?.tagName === 'INPUT';
+    if (!onField) event.preventDefault();
     event.stopPropagation();
     if (event.type !== 'click' || !current) return;
     const ctx = contextOf(current);
@@ -236,9 +407,26 @@ export function startHoverCard({
       .composedPath()
       .find((n) => n instanceof HTMLElement && n.dataset.action) as HTMLElement | undefined;
     if (!target) return;
-    if (target.dataset.action === 'link' && target.dataset.href) {
+    const action = target.dataset.action;
+    if (action === 'link' && target.dataset.href) {
       win.open(target.dataset.href, '_blank', 'noopener,noreferrer');
-    } else if (target.dataset.action === 'status' && canHaveStatus(ctx.result)) {
+    } else if (action === 'fix') {
+      startEditing();
+    } else if (action === 'cancel') {
+      stopEditing();
+    } else if (action === 'save') {
+      saveEdit();
+    } else if (action === 'confirm' && ctx.result.state === 'uncertain') {
+      // "Yes, that's it": the best guess becomes the user's fix.
+      saveMatch(fixRequest(ctx, ctx.result.match.tconst)).catch(fail('saving the match'));
+    } else if (action === 'not-on-imdb') {
+      hide(); // the badge disappears with it
+      saveMatch(fixRequest(ctx, null)).catch(fail('saving the match'));
+    } else if (action === 'undo') {
+      clearMatch(matchFixKey(ctx.service, ctx.type, ctx.siteTitle)).catch(
+        fail('undoing the match'),
+      );
+    } else if (action === 'status' && canHaveStatus(ctx.result)) {
       const status = target.dataset.status as WatchStatus;
       const tconst = ctx.result.match.tconst;
       setStatus({
@@ -254,6 +442,8 @@ export function startHoverCard({
   const hide = () => {
     clearTimeout(openTimer);
     clearTimeout(closeTimer);
+    clearTimeout(previewTimer);
+    editing = null;
     stopFollowing();
     current = null;
     opening = null;
@@ -261,6 +451,7 @@ export function startHoverCard({
   };
 
   function scheduleClose(): void {
+    if (editing) return; // pinned while the fix form is open
     clearTimeout(openTimer);
     opening = null;
     clearTimeout(closeTimer);
@@ -281,7 +472,7 @@ export function startHoverCard({
     const h = ensureHost();
     const shadow = h.shadowRoot!;
     shadow.querySelector('.card')?.remove();
-    shadow.append(renderCard(doc, view, options().t));
+    shadow.append(renderCard(doc, view, options().t, editing));
     h.style.setProperty('display', 'block', 'important');
     mount(h, badgeHost);
     return true;
@@ -389,7 +580,7 @@ export function startHoverCard({
   // Events from inside a badge's shadow root reach the document retargeted to the badge host.
   const onOver = (event: Event) => {
     const badge = badgeOf(event.target);
-    if (!badge) return;
+    if (!badge || editing) return;
     clearTimeout(closeTimer);
     // Moving between the parts of one badge fires again; don't restart the delay.
     if (badge === current || badge === opening) return;
@@ -409,15 +600,30 @@ export function startHoverCard({
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape') hide();
   };
+  const onScroll = () => {
+    if (!editing) hide();
+  };
+  // While editing, a click anywhere else closes the card (and drops the form).
+  const onPointerDown = (event: Event) => {
+    if (editing && host && !event.composedPath().includes(host)) hide();
+  };
 
   // `capture`: scroll events don't bubble, and Prime's rows scroll sideways inside the page.
   doc.addEventListener('pointerover', onOver);
   doc.addEventListener('pointerout', onOut);
   doc.addEventListener('keydown', onKey);
-  doc.addEventListener('scroll', hide, { capture: true, passive: true });
+  doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  doc.addEventListener('pointerdown', onPointerDown, { capture: true });
+
+  // Typing into the fix field: `input` events stop at the card (KEY_EVENTS), so listen there.
+  const onInputEvent = (event: Event) => {
+    const field = event.composedPath()[0] as HTMLInputElement | undefined;
+    if (field?.tagName === 'INPUT') onFixInput(field.value);
+  };
 
   return {
     refresh() {
+      if (editing) return; // don't wipe what is being typed
       if (current && !draw(current)) hide();
     },
     stop() {
@@ -425,7 +631,8 @@ export function startHoverCard({
       doc.removeEventListener('pointerover', onOver);
       doc.removeEventListener('pointerout', onOut);
       doc.removeEventListener('keydown', onKey);
-      doc.removeEventListener('scroll', hide, { capture: true });
+      doc.removeEventListener('scroll', onScroll, { capture: true });
+      doc.removeEventListener('pointerdown', onPointerDown, { capture: true });
       host?.remove();
       host = null;
     },
@@ -433,7 +640,12 @@ export function startHoverCard({
 }
 
 /** The card's DOM. textContent only, never innerHTML: titles come from external data. */
-function renderCard(doc: Document, view: CardView, t: CardOptions['t']): HTMLElement {
+function renderCard(
+  doc: Document,
+  view: CardView,
+  t: CardOptions['t'],
+  editing: EditState | null,
+): HTMLElement {
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = '') => {
     const node = doc.createElement(tag);
     node.className = cls;
@@ -457,10 +669,56 @@ function renderCard(doc: Document, view: CardView, t: CardOptions['t']): HTMLEle
     }
     card.append(row);
   }
+  const button = (label: string, action: string, cls = '') => {
+    const b = el('button', cls, label);
+    b.type = 'button';
+    b.dataset.action = action;
+    return b;
+  };
+
+  if (editing) {
+    const form = el('div', 'edit');
+    const label = el('label', '', t('cardFixPrompt'));
+    const input = el('input', '');
+    input.type = 'text';
+    input.value = editing.value;
+    input.placeholder = 'imdb.com/title/tt…';
+    input.setAttribute('aria-label', t('cardFixPrompt'));
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    const result = el('p', 'result');
+    const actions = el('div', 'actions');
+    const save = button(t('cardFixSave'), 'save', 'primary');
+    save.disabled = !editing.preview;
+    actions.append(save, button(t('cardFixCancel'), 'cancel'));
+    form.append(label, input, result, actions);
+    card.append(form);
+    if (editing.error || editing.preview) {
+      result.className = `result ${editing.error ? 'error' : 'found'}`;
+      const p = editing.preview;
+      result.textContent =
+        editing.error ||
+        (p ? t('cardFixFound', [p.year ? `${p.title} (${p.year})` : p.title]) : '');
+    }
+  } else if (view.fix === 'confirm' || view.fix === 'fixOnly') {
+    const actions = el('div', 'actions');
+    if (view.fix === 'confirm') actions.append(button(t('cardConfirmGuess'), 'confirm', 'primary'));
+    actions.append(button(t('cardFixMatch'), 'fix'), button(t('cardNotOnImdb'), 'not-on-imdb'));
+    card.append(actions);
+  }
+
+  const footer = el('div', 'footer');
   const link = el('a', 'link', `${view.link.label} ↗`);
   link.dataset.action = 'link';
   link.dataset.href = view.link.href;
   link.setAttribute('role', 'link');
-  card.append(link);
+  footer.append(link);
+  if (!editing && view.fix === 'wrong') footer.append(button(t('cardWrongTitle'), 'fix', 'quiet'));
+  if (!editing && view.fix === 'fixed') {
+    const fixed = el('span', 'fixed', `${t('cardFixedByYou')} · `);
+    fixed.append(button(t('cardUndoFix'), 'undo', 'quiet'));
+    footer.append(fixed);
+  }
+  card.append(footer);
   return card;
 }
