@@ -114,3 +114,31 @@ describe('createStatusStore', () => {
     expect(s.onChange).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('detected statuses within one page', () => {
+  it('lets a title move on (Watching, then Watched) but reports each status once', async () => {
+    const saveDetected = vi.fn(async (changes: AutoStatusChange[]) => changes.length);
+    const store = createStatusStore({
+      fetch: async () => ({}),
+      save: async () => {},
+      saveDetected,
+      onChange: () => {},
+      batchMs: 5,
+    });
+    const detect = (status: 'watching' | 'watched'): AutoStatusChange => ({
+      tconst: 'tt1',
+      status,
+      source: 'detailPage',
+      service: 'disney',
+    });
+    store.detected(detect('watching'));
+    store.detected(detect('watching'));
+    await settle();
+    store.detected(detect('watched')); // the last season, after switching seasons
+    store.detected(detect('watched'));
+    await settle();
+    const sent = saveDetected.mock.calls.flatMap(([c]) => c.map((x) => x.status));
+    expect(sent).toEqual(['watching', 'watched']);
+    store.stop();
+  });
+});

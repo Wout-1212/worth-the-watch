@@ -853,6 +853,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 
 **V1.2 / V1.3 — Disney+, Netflix (weeks 4–5)**
 - [x] Disney+ adapter (2026-11-28): no shadow DOM any more; cards `a[data-testid="set-item"]`, title/type/year from Disney+'s own data via a main-world content script at document_start (`world: 'MAIN'`, so `minimum_chrome_version` 111), Disney+-specific title rules, Wikidata id list; 92% confident on the measured titles (`docs/ADAPTERS.md`). Live check pending
+- [x] Statuses from detail-page progress, Prime + Disney+ (2026-11-28; Disney+ has no history page): film ≥ 90% → Watched, started → Watching; series: an episode started → Watching, the last season of an ended series fully seen (≥ 90% each, ≥ 80% of IMDb's episodes) → Watched. Automatic rules as always (manual wins, forward only, own profile, confident match). Live check pending
 - [ ] Netflix adapter (`data-uia` + `aria-label`) + Netflix CSV import — re-add `src/entrypoints/netflix.content.ts` then (removed 2026-11-28 so the install prompt doesn't ask for Netflix access while the adapter finds nothing; the adapter stub and its test stay)
 
 **Friend build (0.2.0, 2026-11-28)**

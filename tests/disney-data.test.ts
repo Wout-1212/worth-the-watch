@@ -60,13 +60,35 @@ describe('parseExplore on the recorded Disney+ data', () => {
     ]);
   });
 
-  it('does not take rows or pages for titles', () => {
+  it("reads a detail page's own subject, and the titles in its rows", () => {
     const page = {
       id: 'entity-22222222-2222-4222-8222-222222222222',
-      infoBlock: b64('urn:ds:cmp:eva:movie/22222222-2222-4222-8222-222222222222'),
-      visuals: { title: 'A page' },
+      infoBlock: b64('urn:ds:cmp:eva:series/22222222-2222-4222-8222-222222222222'),
+      visuals: { title: 'Andor' },
+      containers: [
+        {
+          id: '44444444-4444-4444-8444-444444444444',
+          infoBlock: b64('urn:ds:cmp:set:shelf/44444444'), // a row: no title kind
+          visuals: { name: 'More like this' },
+          items: [
+            {
+              id: '33333333-3333-4333-8333-333333333333',
+              infoBlock: b64('urn:ds:cmp:eva:movie/33333333-3333-4333-8333-333333333333'),
+              visuals: { title: 'Rogue One' },
+            },
+          ],
+        },
+      ],
     };
-    expect(parseExplore(page)).toEqual([]);
+    expect(parseExplore(page)).toEqual([
+      { id: '22222222-2222-4222-8222-222222222222', type: 'series', title: 'Andor' },
+      { id: '33333333-3333-4333-8333-333333333333', type: 'movie', title: 'Rogue One' },
+    ]);
+  });
+
+  it('finds the subjects of the recorded film and series pages', () => {
+    expect(byId.get('f1c31566-ec05-4d30-b23f-3177442233f4')?.type).toBe('series');
+    expect(byId.get('e4cd7619-7c84-4b4d-acf0-f53ca1b442a3')?.type).toBe('movie');
   });
 });
 

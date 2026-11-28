@@ -70,6 +70,29 @@ export interface SiteAdapter {
    * now; the page is then scanned again. Returns a stop function.
    */
   connect?(onData: () => void): () => void;
+  /**
+   * On a title's detail page: what the page says about it and how far you
+   * got (src/content/detail-status.ts turns that into a status). null on
+   * other pages, or when the page isn't readable (yet).
+   */
+  readDetail?(doc: Document, url: URL): DetailInfo | null;
+}
+
+/** What a detail page shows about its title and your progress. */
+export interface DetailInfo {
+  serviceId?: string;
+  /** Cleaned title to match on, like TileInfo.title. */
+  title: string;
+  altTitles: string[];
+  rawTitle: string;
+  type: 'movie' | 'series';
+  year?: number;
+  /** Film: 0–100, or 'started' when the page only says how many minutes are left. */
+  progress?: number | 'started';
+  /** Series: the season shown (1 when the page has no season choice). */
+  season?: number;
+  /** Series: progress 0–100 of each episode shown for that season. */
+  episodes?: number[];
 }
 
 /** One title from a watch history (episodes of a series folded into one entry). */

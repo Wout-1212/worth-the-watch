@@ -1,6 +1,6 @@
 import { primeHistory } from './prime-history';
 import { parsePrimeTitle } from './prime-title';
-import type { SiteAdapter, TileInfo } from './types';
+import type { DetailInfo, SiteAdapter, TileInfo } from './types';
 
 /**
  * Prime Video adapter.
@@ -125,6 +125,59 @@ export const primeAdapter: SiteAdapter = {
   // section closes the preview, so our card goes inside it.
   cardMount(tile) {
     return tile.element.querySelector<HTMLElement>('[data-testid="card-section"]');
+  },
+
+  // A title's page: /detail/<id>. Title = the title art's image alt; a season
+  // selector or an episode list means a series. Episode progress:
+  // [data-testid="episode-list-item"] [data-testid="progress-bar"][aria-valuenow]
+  // (verified on a saved series page, 2026-11-28). Film progress: a progress
+  // bar outside the episode list (not on the saved film page: checked live).
+  readDetail(doc, url) {
+    const id = DETAIL_ID.exec(url.pathname)?.[1];
+    if (!id) return null;
+    const art = doc.querySelector('h1[data-testid="title-art"]');
+    const rawTitle = (
+      art?.querySelector('img')?.getAttribute('alt') ||
+      art?.textContent ||
+      ''
+    ).trim();
+    if (!rawTitle) return null;
+    const parsed = parsePrimeTitle(rawTitle);
+    const year = Number(
+      doc.querySelector(
+        '[data-automation-id="release-year-badge"], [data-testid="release-year-badge"]',
+      )?.textContent,
+    );
+    const selector = doc.querySelector('[data-testid="dp-season-selector"]');
+    const episodes = [...doc.querySelectorAll('[data-testid="episode-list-item"]')];
+    const percent = (bar: Element | null | undefined) => {
+      const value = Number(bar?.getAttribute('aria-valuenow'));
+      return Number.isFinite(value) ? value : 0;
+    };
+    const info: DetailInfo = {
+      serviceId: id,
+      title: parsed.title,
+      altTitles: parsed.altTitles,
+      rawTitle,
+      type: selector || episodes.length ? 'series' : 'movie',
+      ...(year >= 1900 && year <= 2100 && { year }),
+    };
+    if (info.type === 'series') {
+      // The selector's text starts with the season shown: "Season 4Season 4Season 3…".
+      const shown = /(?:Season|Seizoen|Saison|Staffel|Temporada)\s*(\d+)/i.exec(
+        selector?.textContent ?? '',
+      );
+      info.season = shown ? Number(shown[1]) : (parsed.season ?? 1);
+      info.episodes = episodes.map((ep) =>
+        percent(ep.querySelector('[data-testid="progress-bar"]')),
+      );
+    } else {
+      const bar = [...doc.querySelectorAll('[data-testid="progress-bar"]')].find(
+        (b) => !b.closest('[data-testid="card"], [data-testid="episode-list-item"]'),
+      );
+      if (bar) info.progress = percent(bar);
+    }
+    return info;
   },
 
   badgeAnchor(tile) {

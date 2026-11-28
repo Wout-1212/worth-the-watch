@@ -46,7 +46,8 @@ export type WatchStatus = 'watching' | 'watched' | 'not_interested';
 export const WATCH_STATUSES: readonly WatchStatus[] = ['watching', 'watched', 'not_interested'];
 
 /** Where a status came from. `manual` always wins over the automatic sources. */
-export type StatusSource = 'manual' | 'progressBar' | 'history' | 'csv' | 'auto' | 'sync';
+export type StatusSource =
+  'manual' | 'progressBar' | 'history' | 'detailPage' | 'csv' | 'auto' | 'sync';
 
 export interface StatusChange {
   tconst: string;
@@ -60,7 +61,7 @@ export interface StatusChange {
 export interface AutoStatusChange extends StatusChange {
   status: WatchStatus;
   /** `progressBar`: "Continue watching" tiles. `history`: the service's watch-history page. */
-  source: 'progressBar' | 'history';
+  source: 'progressBar' | 'history' | 'detailPage';
   /** When it was watched (history import); epoch ms. */
   watchedAt?: number;
   /** The streaming profile it was seen on (lets wrong-profile data be found later). */

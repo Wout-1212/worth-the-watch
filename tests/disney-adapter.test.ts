@@ -108,3 +108,58 @@ describe('Continue watching and the active profile (synthetic: removed from the 
     expect(adapter.activeProfile!(page('home-page'))).toBeNull(); // removed by the cleaner
   });
 });
+
+describe('disneyAdapter.readDetail (detail pages)', () => {
+  const SERIES = 'f1bf2db1-d201-4c1f-8b4b-3e8cc79a85f6';
+  const url = (id: string) => new URL(`https://www.disneyplus.com/nl-nl/browse/entity-${id}`);
+
+  it('reads a series page: season and episodes (progress added in the test), title from the data', () => {
+    const doc = page('series-page');
+    const episodes = [...doc.querySelectorAll('a[data-testid="set-item"]')].filter((a) =>
+      /\/play\//.test(a.getAttribute('href') ?? ''),
+    );
+    episodes.forEach((a, i) => {
+      const bar = doc.createElement('progress');
+      bar.setAttribute('max', '100');
+      bar.setAttribute('value', i < 2 ? '100' : '0');
+      a.append(bar);
+    });
+    const catalog = createDisneyCatalog();
+    catalog.add([{ id: SERIES, type: 'series', title: 'Family Guy', year: 1999 }]);
+    const info = createDisneyAdapter(catalog).readDetail!(doc, url(SERIES))!;
+    expect(info).toMatchObject({ title: 'Family Guy', type: 'series', year: 1999, season: 24 });
+    expect(info.episodes!.length).toBe(episodes.length);
+    expect(info.episodes!.slice(0, 3)).toEqual([100, 100, 0]);
+  });
+
+  it('falls back to the title art and the season dropdown without Disney+ data', () => {
+    const info = adapter.readDetail!(page('series-page'), url(SERIES))!;
+    expect(info).toMatchObject({ title: 'Family Guy', type: 'series', season: 24 });
+  });
+
+  it('reads a film in progress: a bar, or only "minutes left"', () => {
+    const doc = page('movie-page');
+    const box = doc.createElement('div');
+    box.setAttribute('data-testid', 'standard-details-progress');
+    const label = doc.createElement('span');
+    label.setAttribute('data-testid', 'details-progress-label');
+    label.textContent = 'Nog 22 min';
+    box.append(label);
+    doc.querySelector('main')!.append(box);
+    const film = (d: Document) =>
+      createDisneyAdapter(createDisneyCatalog()).readDetail!(d, url(SERIES));
+    expect(film(doc)).toMatchObject({ type: 'movie', progress: 'started' });
+
+    const bar = doc.createElement('progress');
+    bar.setAttribute('max', '100');
+    bar.setAttribute('value', '96');
+    box.append(bar);
+    expect(film(doc)).toMatchObject({ type: 'movie', progress: 96 });
+  });
+
+  it('is null away from a detail page', () => {
+    expect(
+      adapter.readDetail!(page('home-page'), new URL('https://www.disneyplus.com/nl-nl/home')),
+    ).toBeNull();
+  });
+});

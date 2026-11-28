@@ -27,6 +27,7 @@ The cleaner keeps only the main content, drops scripts, styles, images and track
 | Progress | `[data-testid="progress-bar"][aria-valuenow]` | 0–100, on "Continue watching" tiles. For the automatic *Watching* status |
 | Active profile | `[data-testid^="active-profile-"]` (the rest of the attribute is the profile **name**) | In the account menu on every page, twice. No id for the active profile (only the *other* profiles have `pv-nav-change-profile-amzn1.actor.person.oid…`). Used by the "your profile" guard. Stripped from committed fixtures (personal); not found → tracking continues (fail open) |
 | Hover preview | `section[data-testid="card-section"]` inside the tile | Prime's enlarged preview (bigger image + `div[standard-mini-details]` text box, absolutely positioned) lives in this section, raised while hovered; nothing in it clips. Leaving it closes the preview, so the hover card is placed inside it (`cardMount`). Checked live 2026-11-28 with the dev inspect shortcut (Alt+Shift+D, `src/content/dev-inspect.ts`) |
+| Detail page (2026-11-28) | `/detail/<id>`; title = `h1[data-testid="title-art"] img[alt]`; year = `[data-automation-id="release-year-badge"]`; season shown = start of `[data-testid="dp-season-selector"]` text ("Season 4…"); episodes = `[data-testid="episode-list-item"]` with `[data-testid="progress-bar"][aria-valuenow]` (≈90 = finished) | For statuses from detail-page progress (`readDetail`, `src/content/detail-status.ts`). Film progress: a progress bar outside the episode list (not on the saved film page: verify live). The fixture cleaner removes all detail-page progress (personal); tests add synthetic bars |
 | Badge anchor | `[data-testid="packshot"]` | The artwork container. Badge **top-left**: Prime's own labels ("TRENDING", "TOP 10", "TOP DRAMA") are top-right, its logo bottom-right (checked live 2026-11-22) |
 | Year | `<script id="dv-web-page-hydration-data" type="application/json">`: objects with `releaseYear` + `link.url` (`/detail/<id>`) | Only rows present at page load (~1 in 4 tiles after scrolling). **For series it's the season's year.** Also has `runtime`, `categorizedGenres` (unused). The cleaner keeps only id + year |
 
@@ -98,6 +99,10 @@ The `aria-label` is a sentence **in the interface language** ("<title> [brand] C
 ### Disney+'s own data (the better source)
 
 Disney+ loads everything from `disney.api.edge.bamgrid.com/explore/v1.21/…` (`page/…`, `set/<id>` for rows loaded later, `search`, `userState`); the page HTML has no data. Each title item: `id` (= the card's `data-item-id`), `visuals.title` (localized, but without branding), `visuals.metastringParts.releaseYearRange.startYear`, `runtime` (films only), genres, and its **type hidden in the base64 `infoBlock`** (decodes to `urn:ds:cmp:eva:movie/…` / `series` / `event` / `episode`). In the recording: 133 films (all with a runtime), 90 series, 20 sports events, 3 episodes. Read like the Prime history hook: a small in-page `fetch` hook.
+
+### Detail pages (2026-11-28)
+
+`/browse/entity-<id>`. Disney+'s data for that page names its subject (`id: "entity-<uuid>"`, type in `infoBlock`), so title/type/year come from the catalogue; fallback: `[data-testid="details-title-treatment"] img[alt]`. Season shown: `main [data-testid="dropdown-button"]` ("Seizoen 24"). Episodes: `a[data-testid="set-item"]` linking to `/play/<id>`, each with `<progress max="100" value="…">` (label "… N procent voltooid"). Film in progress: `<progress>` in `standard-details-progress`, or only `details-progress-label` ("Nog 22 min" → "started"). Disney+ has **no watch-history page**; this is the closest equivalent of Prime's history import.
 
 ### Matching (measured 2026-11-28, `WTW_REAL_DATA=1 pnpm test dataset-real`)
 

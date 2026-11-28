@@ -10,7 +10,7 @@ Free, local-first, no account.
 > Sharing a computer? Give each person their own browser profile: each one gets its own Worth The Watch data. Within one browser, automatic tracking only counts on *your* streaming profile.
 
 - Shows the IMDb rating and vote count on every browse tile of **Prime Video and Disney+** (Netflix later), with `IMDb ?` when a match is uncertain. Click the badge to open IMDb.
-- Hover the badge for details (title, year, type, runtime, genres, votes) and to mark the title **Watching / Watched / Not interested**. Watched and Not interested tiles are dimmed. Statuses are kept per viewer profile (managing profiles comes next).
+- Hover the badge for details (title, year, type, runtime, genres, votes) and to mark the title **Watching / Watched / Not interested**. Statuses also fill in by themselves: from "Continue watching", from Prime's watch history, and from the progress a title's detail page shows (series episodes, films). Watched and Not interested tiles are dimmed. Statuses are kept per viewer profile (managing profiles comes next).
 - Keeps your data in your browser. No account, no analytics. IMDb's public data is downloaded from IMDb into your browser when you ask for it, then updates itself once a week in the background (or monthly, or never: your choice in the dashboard).
 
 Full project brief, research, scope and roadmap: [`docs/PROJECT.md`](docs/PROJECT.md)

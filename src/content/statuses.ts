@@ -46,7 +46,10 @@ export function createStatusStore({
   const queued = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
-  const reported = new Set<string>(); // tconsts already detected on this page
+  // "tconst:status" already detected on this page: the same status once, but
+  // a title may still move on (Watching on season 1, Watched on the last season).
+  const reported = new Set<string>();
+  const reportKey = (c: AutoStatusChange) => `${c.tconst}:${c.status}`;
   let detections: AutoStatusChange[] = [];
   let detectTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -56,7 +59,7 @@ export function createStatusStore({
     detections = [];
     if (!batch.length || stopped) return;
     saveDetected(batch).catch((err: unknown) => {
-      for (const c of batch) reported.delete(c.tconst); // try again on the next render
+      for (const c of batch) reported.delete(reportKey(c)); // try again on the next render
       console.warn('[Worth The Watch] saving detected statuses failed', err);
     });
   };
@@ -117,8 +120,8 @@ export function createStatusStore({
     },
 
     detected(change) {
-      if (reported.has(change.tconst)) return;
-      reported.add(change.tconst);
+      if (reported.has(reportKey(change))) return;
+      reported.add(reportKey(change));
       detections.push(change);
       detectTimer ??= setTimeout(flushDetected, batchMs);
     },

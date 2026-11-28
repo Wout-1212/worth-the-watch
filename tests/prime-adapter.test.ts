@@ -177,3 +177,44 @@ describe('page data without the expected shape', () => {
     expect(tile!.year).toBeUndefined();
   });
 });
+
+describe('primeAdapter.readDetail (detail pages)', () => {
+  const load = (name: string) =>
+    new DOMParser().parseFromString(
+      readFileSync(`tests/fixtures/prime/${name}.html`, 'utf8'),
+      'text/html',
+    );
+  const url = new URL('https://www.primevideo.com/detail/0KQ8YSS5T6HD9Z/ref=atv');
+
+  it('reads a series page: title, year, season and the episodes (progress added in the test)', () => {
+    const doc = load('detail-series-page');
+    // The fixture has no viewing progress (personal): add bars as Prime shows them.
+    const values = [100, 91, 40, 0, 0, 0, 0, 0];
+    doc.querySelectorAll('[data-testid="episode-list-item"]').forEach((item, i) => {
+      const bar = doc.createElement('div');
+      bar.setAttribute('data-testid', 'progress-bar');
+      bar.setAttribute('aria-valuenow', String(values[i] ?? 0));
+      item.querySelector('[data-testid="episode-packshot"]')!.append(bar);
+    });
+    expect(primeAdapter.readDetail!(doc, url)).toMatchObject({
+      serviceId: '0KQ8YSS5T6HD9Z',
+      title: 'Reacher',
+      type: 'series',
+      year: 2026,
+      season: 4,
+      episodes: values,
+    });
+  });
+
+  it('reads a film page; no progress when the page shows none', () => {
+    const info = primeAdapter.readDetail!(load('detail-movie-page'), url)!;
+    expect(info).toMatchObject({ type: 'movie', rawTitle: "Tom Clancy's Jack Ryan: Ghost War" });
+    expect(info.progress).toBeUndefined();
+  });
+
+  it('is null away from a detail page', () => {
+    expect(
+      primeAdapter.readDetail!(load('detail-movie-page'), new URL('https://www.primevideo.com/')),
+    ).toBeNull();
+  });
+});

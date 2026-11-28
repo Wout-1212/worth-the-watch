@@ -67,19 +67,24 @@ export function parseExplore(json: unknown): DisneyTitle[] {
     if (!node || typeof node !== 'object' || depth > 40) return;
     if (Array.isArray(node)) return node.forEach((n) => walk(n, depth + 1));
     const item = node as RawItem;
-    // Rows and pages also carry an id + infoBlock; title items have a bare UUID.
-    if (typeof item.id === 'string' && UUID.test(item.id)) {
+    // Title items have a bare UUID; a detail page has "entity-<uuid>" and its
+    // infoBlock names its subject (the film or series the page is about).
+    // Rows also carry an id + infoBlock, but theirs names no title kind.
+    const pageSubject = typeof item.id === 'string' && /^entity-/.test(item.id);
+    const id = typeof item.id === 'string' ? item.id.replace(/^entity-/, '') : '';
+    if (UUID.test(id)) {
       const kind = kindOf(item.infoBlock);
       const title = typeof item.visuals?.title === 'string' ? item.visuals.title.trim() : '';
-      if (kind && title) {
+      if (kind && title && (!pageSubject || kind === 'movie' || kind === 'series')) {
         const year = Number(item.visuals?.metastringParts?.releaseYearRange?.startYear);
-        out.set(item.id, {
-          id: item.id,
+        out.set(id, {
+          id,
           type: kind === 'episode' ? 'series' : kind,
           title,
           ...(kind !== 'episode' && year >= 1900 && year <= 2100 && { year }),
         });
-        return; // a title's own children aren't other titles
+        // A title's own children aren't other titles; a page's are (its rows).
+        if (!pageSubject) return;
       }
     }
     for (const value of Object.values(node)) walk(value, depth + 1);

@@ -146,6 +146,19 @@ function cleanPrime(doc) {
     }
   }
 
+  // 3b. Viewing progress on detail pages (which episodes / how much of a film
+  //     you watched): personal. Tests add synthetic progress themselves. The one
+  //     anonymised Continue-watching card above keeps its bar.
+  let progressRemoved = 0;
+  for (const el of content.querySelectorAll(
+    '[data-testid="progress-bar"], [data-testid="dv-progress-resume-text"], [data-automation-id="dv-progress-resume-text"]',
+  )) {
+    if (el.closest('[data-testid="card"]')) continue;
+    el.remove();
+    progressRemoved++;
+  }
+  if (progressRemoved) console.log(`detail page: ${progressRemoved} progress elements removed`);
+
   // 4. Prime's page data, reduced to what the adapter reads: /detail/ link + release
   //    year, only for tiles still in the cleaned page (so nothing from removed rows).
   const keptIds = new Set(

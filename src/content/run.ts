@@ -17,6 +17,7 @@ import { badgeView, canHaveStatus, removeAllBadges, renderBadge, type BadgeOptio
 import { startHistoryImport, type HistoryImport } from './history-import';
 import { startHoverCard, type CardContext, type CardOptions } from './hover-card';
 import { shouldDetectProgress } from './progress';
+import { detailAllowed, detailStatus } from './detail-status';
 import { createStatusStore } from './statuses';
 import { startWatcher } from './watcher';
 import { startDevInspect } from './dev-inspect';
@@ -222,7 +223,69 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
   if (import.meta.env.DEV) logTiles(adapter);
   const stopInspect = import.meta.env.DEV ? startDevInspect() : null;
   // Data the site provides besides the page (Disney+): titles may read differently now.
-  const disconnect = adapter.connect?.(() => watcher.rescan());
+  const disconnect = adapter.connect?.(() => {
+    watcher.rescan();
+    scheduleDetail();
+  });
+
+  // A title's detail page: its progress (film, or the episodes of the season
+  // shown) can set a status (src/content/detail-status.ts). Read again when
+  // the page changes: episodes load late, seasons get switched, the site
+  // navigates without a reload.
+  let detailTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastDetail = '';
+  const readDetail = async () => {
+    const info = adapter.readDetail?.(document, new URL(location.href));
+    if (!info || !ownProfiles || !settingsLoaded) return;
+    const key = JSON.stringify(info);
+    if (key === lastDetail) return; // nothing new on the page
+    lastDetail = key;
+    const [result] = await sendMessage('tiles:lookup', [
+      {
+        key: 'detail',
+        service: adapter.service,
+        ...(adapter.stableIds && info.serviceId && { serviceId: info.serviceId }),
+        title: info.title,
+        altTitles: info.altTitles,
+        type: info.type,
+        ...(info.year && { year: info.year }),
+      },
+    ]).catch(() => [undefined]);
+    if (!result || !detailAllowed(badgeOptions.tracking, guardState(), result)) return;
+    const decision = detailStatus(info, result.match);
+    if (import.meta.env.DEV) {
+      console.info(
+        `[Worth The Watch] detail: ${info.rawTitle} → ${result.match.title} (${result.match.tconst}): ${
+          decision ? `${decision.reason} → ${decision.status}` : 'no progress'
+        }`,
+      );
+    }
+    if (!decision) return;
+    const profile = currentProfile();
+    statuses.detected({
+      tconst: result.match.tconst,
+      status: decision.status,
+      source: 'detailPage',
+      service: adapter.service,
+      ...(info.serviceId && { serviceId: info.serviceId }),
+      ...(profile && { streamingProfile: profile }),
+    });
+  };
+  function scheduleDetail(): void {
+    if (!adapter.readDetail) return;
+    clearTimeout(detailTimer);
+    detailTimer = setTimeout(() => void readDetail(), 800);
+  }
+  const detailObserver = adapter.readDetail ? new MutationObserver(scheduleDetail) : null;
+  detailObserver?.observe(document.body ?? document.documentElement, {
+    childList: true,
+    subtree: true,
+  });
+  ctx.addEventListener(window, 'wxt:locationchange', () => {
+    lastDetail = '';
+    scheduleDetail();
+  });
+  scheduleDetail();
 
   ctx.onInvalidated(() => {
     watcher.stop();
@@ -236,6 +299,8 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     unwatchProfiles();
     stopInspect?.();
     disconnect?.();
+    detailObserver?.disconnect();
+    clearTimeout(detailTimer);
     removeAllBadges(document);
   });
 }

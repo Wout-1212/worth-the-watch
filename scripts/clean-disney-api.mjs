@@ -81,6 +81,12 @@ function clean(node, depth = 0) {
     const cleaned = clean(value, depth + 1);
     if (cleaned !== undefined) out[key] = cleaned;
   }
+  // A detail page ("entity-<uuid>"): keep which film or series it's about.
+  const subject = /^entity-([0-9a-f-]{36})$/.exec(typeof node.id === 'string' ? node.id : '')?.[1];
+  const kind = subject && kindOf(node.infoBlock);
+  if (kind === 'movie' || kind === 'series') {
+    out.infoBlock = Buffer.from(`urn:ds:cmp:eva:${kind}/${subject}`).toString('base64');
+  }
   return out;
 }
 
