@@ -172,6 +172,9 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 | IMDb ratings CSV import | Medium | Exact match via `Const` = `tconst`; rated → watched |
 | Letterboxd export import | Low | Films only, title + year match |
 | **"Seen in catalog" list** | Medium | Dashboard list of every title scrolled past, sortable by rating, filter unwatched |
+| **New-season alerts** (idea 2026-11-28) | Medium | "New season" label on a tile when its season number is higher than the seasons in your history (read while browsing: the season is really on your service, no extra requests) + a list in the popup. IMDb season counts (episodes file) as an earlier but weaker signal: IMDb lists announced seasons, and has no air dates. Browser notifications later (needs the `notifications` permission + the automatic dataset refresh). Never flips Watched back to Watching by itself |
+| **"What to watch" page** (idea 2026-11-28) | Medium–High | Personal and local: unwatched titles you've seen on your own services (builds on "seen in catalog"), ranked by your genres and ratings (later directors/actors from IMDb data, no AI), each linking to the service's own page (service ids are already stored). Posters from the tiles seen. A "streaming hub" for one person, not a service |
+| Cross-browser / cross-device data (question 2026-11-28) | High (backup) | Data lives in one browser's IndexedDB: switching browser or PC starts empty. 1) JSON export/import (V1.1) covers it by hand; 2) `chrome.storage.sync` could sync statuses automatically through the browser account (~100 KB ≈ a few thousand titles; check whether Opera GX syncs extension storage, and Chrome ↔ Opera won't sync with each other); 3) Simkl/Trakt sync (V2.1) across browsers and devices |
 | Keyboard shortcut (toggle status on hovered tile) | Low | `chrome.commands` |
 | Sync (Simkl or Trakt, opt-in) | Medium | **Decide at V2.** Simkl supports PKCE (no secret in the extension); Trakt's free tier has a 250-item watchlist cap (§15.1) |
 | **Statistics dashboard** | Medium | Movies watched, series completed, avg rating, genres, per year, recent. Only show viewing time when runtime + progress data is reliable (an imported row ≠ watched in full). Yearly recap ("Wrapped") as a fun extra |
@@ -197,6 +200,7 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 | Automatic tracking (beyond the Netflix progress-bar signal) | V2, after manual tracking is proven |
 | Scraping Rotten Tomatoes / Metacritic / Letterboxd | Not allowed and fragile; only official or user-provided data (§15) |
 | Re-sorting or filtering the streaming site's own rows | Fights the site's layout; the "seen in catalog" list covers this later |
+| Public "streaming hub" with shared recommendations ("people who watched X also liked Y") | A separate product (idea 2026-11-28): needs a backend, accounts, a privacy policy and catalog data per country (JustWatch via TMDB, or paid APIs). Conflicts with local-first. The personal "What to watch" page covers the useful part |
 | Ratings on Chromecast / Google TV screen | Not possible: native TV apps, no extensions, Android TV doesn't let apps draw over others. Casting a Chrome tab still shows badges while browsing; what's watched on TV arrives via the Netflix CSV import (history covers all devices) |
 
 ---
