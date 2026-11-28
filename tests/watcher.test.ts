@@ -60,9 +60,9 @@ describe('startWatcher', () => {
     card.setAttribute('data-card-title', 'Reacher - Season 2');
     card.setAttribute('data-card-entity-type', 'TV Show');
     doc.querySelector('main')!.append(card);
-    await settle();
 
-    expect(rendered).toEqual(['Reacher']);
+    // Wait for the result rather than a fixed time: a busy machine (CI) can be slower.
+    await vi.waitFor(() => expect(rendered).toEqual(['Reacher']));
   });
 
   it('does not rescan for its own badges, dim overlays or hover card', async () => {

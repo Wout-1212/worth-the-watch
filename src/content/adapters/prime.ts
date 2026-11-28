@@ -118,6 +118,15 @@ export const primeAdapter: SiteAdapter = {
     return name || null;
   },
 
+  // Prime's enlarged hover preview (bigger image + the text box below it,
+  // div[standard-mini-details]) all lives inside section[card-section], which
+  // Prime raises above its neighbours while hovered; nothing in it clips
+  // (checked live 2026-11-28 with the dev inspect shortcut). Leaving that
+  // section closes the preview, so our card goes inside it.
+  cardMount(tile) {
+    return tile.element.querySelector<HTMLElement>('[data-testid="card-section"]');
+  },
+
   badgeAnchor(tile) {
     return tile.element.querySelector<HTMLElement>('[data-testid="packshot"]') ?? tile.element;
   },

@@ -198,6 +198,40 @@ describe('startHoverCard', () => {
     expect(isOpen()).toBe(false);
   });
 
+  it('stays open anywhere on the tile, and closes once the pointer leaves the tile', () => {
+    // A tile (like Prime's enlarged preview) with the badge on its artwork and a title below.
+    const tile = document.createElement('article');
+    const artwork = document.createElement('div');
+    const below = document.createElement('p');
+    tile.append(artwork, below);
+    document.body.append(tile);
+    const host = renderBadge(artwork, badgeView(rated, badgeOptions))!;
+    contexts.set(host, {
+      result: rated,
+      siteTitle: 'Interstellar',
+      rawTitle: 'Interstellar',
+      service: 'prime',
+      tile,
+    });
+
+    hover(host);
+    vi.advanceTimersByTime(300);
+    expect(isOpen()).toBe(true);
+
+    // Off the badge, onto the rest of the tile: stays open.
+    host.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: below }));
+    below.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    vi.advanceTimersByTime(1000);
+    expect(isOpen()).toBe(true);
+
+    // Off the tile: closes.
+    below.dispatchEvent(
+      new PointerEvent('pointerout', { bubbles: true, relatedTarget: document.body }),
+    );
+    vi.advanceTimersByTime(250);
+    expect(isOpen()).toBe(false);
+  });
+
   it('stays open while the pointer is on the card', () => {
     const host = badge();
     hover(host);
@@ -245,6 +279,36 @@ describe('startHoverCard', () => {
     vi.advanceTimersByTime(300);
     expect(isOpen()).toBe(true);
     expect(cardHost()!.shadowRoot!.querySelector('[data-action="status"]')).toBeNull();
+  });
+
+  it("opens inside the site's own preview element when the adapter names one", () => {
+    // Like Prime: article > section[card-section] (the enlarged preview) > artwork > badge.
+    const tile = document.createElement('article');
+    const preview = document.createElement('section');
+    const artwork = document.createElement('div');
+    preview.append(artwork);
+    tile.append(preview);
+    document.body.append(tile);
+    const host = renderBadge(artwork, badgeView(rated, badgeOptions))!;
+    contexts.set(host, {
+      result: rated,
+      siteTitle: 'Interstellar',
+      rawTitle: 'Interstellar',
+      service: 'prime',
+      tile,
+      mount: preview,
+    });
+    hover(host);
+    vi.advanceTimersByTime(300);
+    const card = preview.querySelector<HTMLElement>(':scope > .wtw-card-host');
+    expect(card).not.toBeNull();
+    expect(card!.style.getPropertyValue('display')).toBe('block');
+
+    // Moving from the badge onto our card stays inside the preview: open.
+    host.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: card }));
+    card!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    vi.advanceTimersByTime(1000);
+    expect(card!.style.getPropertyValue('display')).toBe('block');
   });
 
   it('opens inside the badge, so the site still sees the pointer on its tile', () => {

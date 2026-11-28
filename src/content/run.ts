@@ -19,6 +19,7 @@ import { startHoverCard, type CardContext, type CardOptions } from './hover-card
 import { shouldDetectProgress } from './progress';
 import { createStatusStore } from './statuses';
 import { startWatcher } from './watcher';
+import { startDevInspect } from './dev-inspect';
 
 /**
  * Shared content-script entry: every *.content.ts entrypoint calls this with
@@ -122,8 +123,12 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
         adapter.badgePosition,
       );
       if (host) {
+        // Where the site's own hover preview lives: the card goes in there.
+        const mount = adapter.cardMount?.(tile);
         cardContexts.set(host, {
           result,
+          tile: tile.element,
+          ...(mount && { mount }),
           siteTitle: tile.title,
           rawTitle: tile.rawTitle,
           ...(tile.type && { type: tile.type }),
@@ -215,6 +220,7 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
 
   console.info(`[Worth The Watch] ${adapter.service}: watching for tiles (${buildLabel()})`);
   if (import.meta.env.DEV) logTiles(adapter);
+  const stopInspect = import.meta.env.DEV ? startDevInspect() : null;
 
   ctx.onInvalidated(() => {
     watcher.stop();
@@ -226,6 +232,7 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     unwatchRevision();
     unwatchMatches();
     unwatchProfiles();
+    stopInspect?.();
     removeAllBadges(document);
   });
 }

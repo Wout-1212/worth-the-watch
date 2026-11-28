@@ -36,6 +36,13 @@ export interface SiteAdapter {
   findTiles(root: ParentNode): TileInfo[];
   /** Optional custom badge placement; defaults to `tile.element`. */
   badgeAnchor?(tile: TileInfo): HTMLElement;
+  /**
+   * The element the site's own hover preview of a tile lives in. The hover
+   * card is placed inside it, so the site counts the pointer on our card as
+   * "still on the tile" and keeps its enlarged preview open. Defaults to the
+   * badge itself.
+   */
+  cardMount?(tile: TileInfo): HTMLElement | null;
   /** The corner that doesn't cover the site's own labels; defaults to top-right. */
   badgePosition?: BadgePosition;
   /**

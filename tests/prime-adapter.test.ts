@@ -118,6 +118,10 @@ describe('primeAdapter.findTiles on the saved home page', () => {
   it('puts the badge on the artwork', () => {
     const tile = byRaw('Interstellar')!;
     expect(primeAdapter.badgeAnchor!(tile).getAttribute('data-testid')).toBe('packshot');
+    // The hover card goes where Prime's enlarged preview lives.
+    const mount = primeAdapter.cardMount!(tile)!;
+    expect(mount.getAttribute('data-testid')).toBe('card-section');
+    expect(mount.contains(primeAdapter.badgeAnchor!(tile))).toBe(true);
   });
 
   it('takes release years from the page data for the rows present at load', () => {

@@ -158,6 +158,14 @@ export function hoverCardView(
 /** What the card needs to know about the tile under a badge. */
 export interface CardContext {
   result: TileLookup;
+  /**
+   * The whole tile the badge sits on. Once the card is open it stays open
+   * while the pointer is anywhere on this tile (also the site's enlarged
+   * hover preview of it), not only on the badge.
+   */
+  tile?: HTMLElement;
+  /** Where to place the card: the element the site's hover preview lives in (SiteAdapter.cardMount). */
+  mount?: HTMLElement;
   /** The cleaned title the matcher searched for: a fix applies to this title. */
   siteTitle: string;
   /** As the site shows it, for the dashboard's list of fixes. */
@@ -197,7 +205,7 @@ export interface HoverCard {
   stop(): void;
 }
 
-const CARD_WIDTH = 280;
+const CARD_WIDTH = 320;
 const GAP = 6;
 const MARGIN = 8;
 
@@ -216,7 +224,8 @@ const CSS = `
 .details { margin: 0 0 6px; color: #a1a1aa; }
 .rating { margin: 0 0 8px; }
 .rating::before { content: "★ "; color: #f5c518; }
-.statuses { display: flex; gap: 4px; margin: 0 0 8px; }
+.statuses { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+.statuses button { min-width: max-content; }
 button {
   flex: 1 1 auto; min-width: 0; padding: 5px 6px; border: 1px solid #3f3f46; border-radius: 6px;
   background: #27272a; color: #e4e4e7; font: 500 12px/1.2 inherit; font-family: inherit;
@@ -446,6 +455,7 @@ export function startHoverCard({
     editing = null;
     stopFollowing();
     current = null;
+    zone = null;
     opening = null;
     if (host) host.style.setProperty('display', 'none', 'important');
   };
@@ -485,7 +495,12 @@ export function startHoverCard({
    * clips the card or another tile covers it, it moves to `document.body`.
    */
   const mount = (h: HTMLElement, badgeHost: HTMLElement) => {
-    const inTile = badgeHost.shadowRoot;
+    // Preferably inside the element the site's own hover preview lives in
+    // (Prime: section[card-section]): on top of the site's layers there, and
+    // the site keeps its enlarged tile open while the pointer is on the card.
+    // Otherwise inside the badge.
+    const preview = contextOf(badgeHost)?.mount;
+    const inTile = preview?.isConnected ? preview : badgeHost.shadowRoot;
     if (inTile && h.parentNode !== inTile) inTile.append(h);
     position(h, badgeHost);
     if (h.parentNode !== doc.body && !fullyVisible(h, badgeHost)) {
@@ -567,9 +582,13 @@ export function startHoverCard({
     follow = raf(tick);
   };
 
+  /** Where the pointer may be while the card stays open: the badge's tile. */
+  let zone: HTMLElement | null = null;
+
   const show = (badgeHost: HTMLElement) => {
     opening = null;
     current = badgeHost;
+    zone = contextOf(badgeHost)?.tile ?? badgeHost;
     if (draw(badgeHost)) startFollowing();
     else hide();
   };
@@ -579,6 +598,8 @@ export function startHoverCard({
 
   // Events from inside a badge's shadow root reach the document retargeted to the badge host.
   const onOver = (event: Event) => {
+    // Back on the open card's tile (anywhere on it): stay open.
+    if (current && zone?.contains(event.target as Node)) clearTimeout(closeTimer);
     const badge = badgeOf(event.target);
     if (!badge || editing) return;
     clearTimeout(closeTimer);
@@ -593,8 +614,17 @@ export function startHoverCard({
     }
   };
   const onOut = (event: PointerEvent) => {
-    const badge = badgeOf(event.target);
-    if (!badge || badge.contains(event.relatedTarget as Node | null)) return;
+    const to = event.relatedTarget as Node | null;
+    // Not open yet: leaving the badge cancels the open delay.
+    if (!current) {
+      const badge = badgeOf(event.target);
+      if (badge && !badge.contains(to)) scheduleClose();
+      return;
+    }
+    // Open: close only when the pointer leaves the tile (and doesn't go onto the card,
+    // which may sit outside the tile when the tile clipped it).
+    if (!zone?.contains(event.target as Node)) return;
+    if (zone.contains(to) || (host && to && host.contains(to))) return;
     scheduleClose();
   };
   const onKey = (event: KeyboardEvent) => {
