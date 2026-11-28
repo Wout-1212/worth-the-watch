@@ -6,6 +6,13 @@ import {
   recoverInterruptedBuild,
   startBuild,
 } from '@/background/dataset-build';
+import {
+  ensureRefreshAlarm,
+  maybeRefresh,
+  REFRESH_ALARM,
+  REFRESH_SOON_ALARM,
+  scheduleSoonCheck,
+} from '@/background/dataset-refresh';
 import { lookupTiles, previewTitle } from '@/background/lookup';
 import { clearMatchFix, saveMatchFix } from '@/background/match-fixes';
 import { applyAutoStatuses, getTileStatuses, setTileStatus } from '@/background/watched';
@@ -16,7 +23,7 @@ import { onMessage } from '@/shared/messaging';
 // Listeners are registered synchronously at the top so a message that wakes
 // the worker is never missed.
 export default defineBackground(() => {
-  onMessage('dataset:start', () => startBuild());
+  onMessage('dataset:start', () => startBuild({ automatic: false }));
   onMessage('dataset:cancel', () => cancelBuild());
   onMessage('build:event', ({ data }) => handleBuildEvent(data));
   onMessage('tiles:lookup', ({ data }) => lookupTiles(data));
@@ -27,10 +34,21 @@ export default defineBackground(() => {
   onMessage('match:set', ({ data }) => saveMatchFix(data));
   onMessage('match:clear', ({ data }) => clearMatchFix(data));
 
+  // The weekly automatic update: an alarm checks every few hours whether it's due.
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === REFRESH_ALARM || alarm.name === REFRESH_SOON_ALARM) void maybeRefresh();
+  });
+
   browser.runtime.onInstalled.addListener(({ reason }) => {
     // First install: open the dashboard so the IMDb data can be downloaded.
     if (reason === 'install') void browser.runtime.openOptionsPage();
+    void ensureRefreshAlarm();
+  });
+  browser.runtime.onStartup.addListener(() => {
+    void ensureRefreshAlarm();
+    void scheduleSoonCheck();
   });
 
   void recoverInterruptedBuild();
+  void ensureRefreshAlarm();
 });

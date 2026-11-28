@@ -19,13 +19,13 @@ settingsDimWatched: Dim watched tiles
 settingsSaved: Saved
 
 datasetHeading: IMDb data
-datasetNone: No IMDb data yet. The extension downloads IMDb's public dataset (about 300 MB, or 240 MB in ratings-only mode) once and keeps it in your browser; nothing about your browsing is sent anywhere.
+datasetNone: No IMDb data yet. The extension downloads IMDb's public dataset (about 300 MB, or 240 MB in ratings-only mode) and keeps it in your browser; after that it updates itself once a week (you can change that). Nothing about your browsing is sent anywhere.
 datasetBuild: Download and build
 datasetUpdate: Update now
 datasetCancel: Cancel
 datasetDelete: Delete IMDb data
 datasetDeleteConfirm: Delete the IMDb data? Your watched history is not affected. Ratings disappear until you download the data again.
-datasetSummary: '$1 titles · built $2 · took $3 s'
+datasetSummary: '$1 titles · updated $2 · took $3 s'
 datasetPhaseRatings: Downloading ratings…
 datasetPhaseTitles: Downloading titles…
 datasetPhaseEpisodes: Downloading episodes (to tell when you've seen a whole series)…
@@ -33,7 +33,16 @@ datasetPhaseIndexing: Building the title index…
 datasetPhaseWriting: Saving…
 datasetFailed: 'The last update failed: $1'
 datasetCancelled: The last update was cancelled; the previous data is still in use.
-datasetOutdated: This data was built by an older version of the extension. Update it to keep ratings working.
+datasetOutdated: This data was built by an older version of the extension. It updates itself soon, or click Update now.
+datasetUpdatingAuto: Updating automatically. Ratings keep working with the current data meanwhile.
+datasetNext: 'Next automatic update $1.'
+datasetDueNow: Next automatic update soon (the browser checks every few hours).
+datasetRetry: 'The automatic update did not finish; trying again $1.'
+datasetAutoOff: Automatic updates are off. Click Update now to update.
+datasetRefreshLabel: Update automatically
+datasetRefreshWeekly: 'Every week (about $1 MB per update)'
+datasetRefreshMonthly: 'Every month (about $1 MB per update)'
+datasetRefreshManual: Only when I click Update now
 # Exact wording required by IMDb's terms (docs/PROJECT.md §15.1).
 creditImdb: Information courtesy of IMDb (https://www.imdb.com). Used with permission.
 
@@ -47,7 +56,7 @@ badgeTooltipNoReliableMatch: No reliable IMDb match. Click to search IMDb.
 
 popupDatasetMissing: IMDb data not downloaded yet.
 popupDatasetBuilding: 'Building IMDb data… $1%'
-popupDatasetReady: '$1 titles available'
+popupDatasetReady: '$1 titles · updated $2'
 popupWatchedCount: '$1 watched · $2 watching'
 
 statusWatching: Watching

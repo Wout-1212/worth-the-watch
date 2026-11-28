@@ -24,11 +24,26 @@ export type BuildEvent =
   | { type: 'cancelled' }
   | { type: 'error'; message: string };
 
+/** `automatic`: started by the weekly refresh, not by the "Update now" button. */
 export type DatasetStatus =
   | { state: 'idle' }
-  | { state: 'building'; startedAt: number; progress: BuildProgress }
-  | { state: 'failed'; at: number; message: string }
-  | { state: 'cancelled'; at: number };
+  | { state: 'building'; startedAt: number; progress: BuildProgress; automatic?: boolean }
+  | { state: 'failed'; at: number; message: string; automatic?: boolean }
+  | { state: 'cancelled'; at: number; automatic?: boolean };
+
+/**
+ * Bookkeeping of the automatic refresh: failed or cancelled automatic
+ * attempts in a row (for the waiting time before the next one).
+ */
+export interface RefreshHistory {
+  failures: number;
+  lastAttemptAt: number;
+}
+
+export const datasetRefresh = storage.defineItem<RefreshHistory>('local:datasetRefresh', {
+  fallback: { failures: 0, lastAttemptAt: 0 },
+  version: 1,
+});
 
 export const datasetStatus = storage.defineItem<DatasetStatus>('local:datasetStatus', {
   fallback: { state: 'idle' },

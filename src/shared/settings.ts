@@ -12,6 +12,9 @@ import { storage } from 'wxt/utils/storage';
 
 export type Mode = 'ratings' | 'ratingsAndTracking';
 
+/** How often the IMDb data rebuilds itself (src/background/dataset-refresh.ts). */
+export type RefreshInterval = 'weekly' | 'monthly' | 'manual';
+
 export interface Settings {
   /** "Ratings only" hides all watched-status UI (docs/PROJECT.md §5). */
   mode: Mode;
@@ -19,16 +22,26 @@ export interface Settings {
   minVotes: number;
   /** Dim tiles marked Watched / Not interested. */
   dimWatched: boolean;
+  /** Automatic IMDb data update; `manual` = only the "Update now" button. */
+  refresh: RefreshInterval;
 }
+
+/** Version 1: before the automatic refresh. */
+type SettingsV1 = Omit<Settings, 'refresh'>;
 
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'ratingsAndTracking',
   // Starting value; tune after a week of dogfooding.
   minVotes: 100,
   dimWatched: true,
+  refresh: 'weekly',
 };
 
 export const settings = storage.defineItem<Settings>('local:settings', {
   fallback: DEFAULT_SETTINGS,
-  version: 1,
+  version: 2,
+  migrations: {
+    // 2 (2026-11-28): automatic weekly refresh, on by default.
+    2: (old: SettingsV1): Settings => ({ ...old, refresh: 'weekly' }),
+  },
 });

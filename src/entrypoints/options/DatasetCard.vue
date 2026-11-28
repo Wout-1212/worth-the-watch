@@ -1,10 +1,59 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { i18n } from '#i18n';
+import { refreshPlan } from '@/background/refresh-plan';
 import { useDataset } from '@/composables/useDataset';
+import { useSettings } from '@/composables/useSettings';
+import { datasetRefresh, type RefreshHistory } from '@/shared/dataset-status';
 import { UI_LOCALE } from '@/shared/locale';
+import { relativeTime } from '@/shared/relative-time';
+import type { RefreshInterval } from '@/shared/settings';
 
 const { info, status, building, percent, outdated, start, cancel, remove } = useDataset();
+const { settings, update } = useSettings();
+
+// The automatic update: same "what's next" as the background scheduler.
+const history = ref<RefreshHistory>({ failures: 0, lastAttemptAt: 0 });
+const now = ref(Date.now());
+let unwatchHistory: (() => void) | undefined;
+let clock: ReturnType<typeof setInterval> | undefined;
+onMounted(async () => {
+  history.value = await datasetRefresh.getValue();
+  unwatchHistory = datasetRefresh.watch((value) => (history.value = value));
+  clock = setInterval(() => (now.value = Date.now()), 60_000);
+});
+onUnmounted(() => {
+  unwatchHistory?.();
+  clearInterval(clock);
+});
+
+const plan = computed(() =>
+  refreshPlan({
+    info: info.value,
+    status: status.value,
+    settings: settings.value,
+    history: history.value,
+    now: now.value,
+  }),
+);
+
+/** "Next automatic update in about 4 days", or why there is none. */
+const nextLine = computed(() => {
+  if (!info.value) return '';
+  if (settings.value.refresh === 'manual') return i18n.t('datasetAutoOff');
+  const { dueAt, reason } = plan.value;
+  if (dueAt === null) return '';
+  if (reason === 'retry') return i18n.t('datasetRetry', [relativeTime(dueAt, now.value)]);
+  if (dueAt <= now.value) return i18n.t('datasetDueNow');
+  return i18n.t('datasetNext', [relativeTime(dueAt, now.value)]);
+});
+
+function onRefreshChange(event: Event): void {
+  void update({ refresh: (event.target as HTMLSelectElement).value as RefreshInterval });
+}
+
+/** Rough download per update, for the choice. */
+const downloadMb = computed(() => (settings.value.mode === 'ratingsAndTracking' ? 300 : 240));
 
 const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(0);
 
@@ -35,7 +84,7 @@ const summary = computed(() => {
   if (!info.value) return '';
   return i18n.t('datasetSummary', [
     info.value.titleCount.toLocaleString(UI_LOCALE),
-    new Date(info.value.builtAt).toLocaleString(UI_LOCALE),
+    relativeTime(info.value.builtAt, now.value),
     (info.value.buildMs / 1000).toFixed(0),
   ]);
 });
@@ -50,6 +99,9 @@ function confirmRemove(): void {
     <h2>{{ i18n.t('datasetHeading') }}</h2>
 
     <template v-if="building">
+      <p v-if="status.state === 'building' && status.automatic" class="muted">
+        {{ i18n.t('datasetUpdatingAuto') }}
+      </p>
       <p>{{ phaseLabel }}</p>
       <progress max="100" :value="percent">{{ percent }}%</progress>
       <p class="actions">
@@ -61,8 +113,11 @@ function confirmRemove(): void {
     </template>
 
     <template v-else>
-      <p v-if="info">{{ summary }}</p>
+      <p v-if="info" :title="new Date(info.builtAt).toLocaleString(UI_LOCALE)">{{ summary }}</p>
       <p v-else>{{ i18n.t('datasetNone') }}</p>
+      <p v-if="nextLine" :class="plan.reason === 'retry' ? 'warning' : 'muted'">
+        {{ nextLine }}
+      </p>
 
       <p v-if="outdated" class="warning">{{ i18n.t('datasetOutdated') }}</p>
       <p v-if="status.state === 'failed'" class="warning">
@@ -79,6 +134,15 @@ function confirmRemove(): void {
         </button>
       </p>
     </template>
+
+    <label v-if="info" class="refresh">
+      <span>{{ i18n.t('datasetRefreshLabel') }}</span>
+      <select :value="settings.refresh" @change="onRefreshChange">
+        <option value="weekly">{{ i18n.t('datasetRefreshWeekly', [String(downloadMb)]) }}</option>
+        <option value="monthly">{{ i18n.t('datasetRefreshMonthly', [String(downloadMb)]) }}</option>
+        <option value="manual">{{ i18n.t('datasetRefreshManual') }}</option>
+      </select>
+    </label>
   </section>
 </template>
 
@@ -106,6 +170,23 @@ progress {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+}
+
+.refresh {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+}
+
+.refresh select {
+  max-width: 360px;
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--wtw-border);
+  background: var(--wtw-bg);
+  color: var(--wtw-text);
 }
 
 .secondary {

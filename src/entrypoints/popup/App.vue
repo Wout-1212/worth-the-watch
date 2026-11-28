@@ -7,6 +7,7 @@ import { UI_LOCALE } from '@/shared/locale';
 import { useSettings } from '@/composables/useSettings';
 import { countByStatus } from '@/db/user';
 import { buildLabel } from '@/shared/build-info';
+import { relativeTime } from '@/shared/relative-time';
 import { activeProfile } from '@/shared/user-state';
 
 const { settings } = useSettings();
@@ -26,8 +27,12 @@ const modeLabel = computed(() =>
 
 const datasetLine = computed(() => {
   if (building.value) return i18n.t('popupDatasetBuilding', [String(percent.value)]);
-  if (info.value)
-    return i18n.t('popupDatasetReady', [info.value.titleCount.toLocaleString(UI_LOCALE)]);
+  if (info.value) {
+    return i18n.t('popupDatasetReady', [
+      info.value.titleCount.toLocaleString(UI_LOCALE),
+      relativeTime(info.value.builtAt),
+    ]);
+  }
   return i18n.t('popupDatasetMissing');
 });
 

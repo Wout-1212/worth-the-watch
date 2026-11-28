@@ -46,6 +46,8 @@ export default defineConfig({
       'offscreen',
       // The IMDb dataset (~100 MB in IndexedDB) may exceed the default quota.
       'unlimitedStorage',
+      // The weekly automatic IMDb data update (no install warning).
+      'alarms',
     ],
     // The only host contacted: IMDb's dataset files. Required, because the
     // host sends no CORS headers (docs/PROJECT.md §7.4).

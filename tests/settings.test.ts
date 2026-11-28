@@ -11,6 +11,22 @@ describe('settings', () => {
     expect(await settings.getValue()).toEqual(DEFAULT_SETTINGS);
   });
 
+  it('upgrades version-1 settings: automatic weekly refresh on, everything else kept', async () => {
+    // What a browser that ran the extension before the automatic refresh has stored.
+    // WXT keeps an item's version in "<key>$".
+    await fakeBrowser.storage.local.set({
+      settings: { mode: 'ratings', minVotes: 500, dimWatched: false },
+      settings$: { v: 1 },
+    });
+    await settings.migrate();
+    expect(await settings.getValue()).toEqual({
+      mode: 'ratings',
+      minVotes: 500,
+      dimWatched: false,
+      refresh: 'weekly',
+    });
+  });
+
   it('persists a change', async () => {
     await settings.setValue({ ...DEFAULT_SETTINGS, mode: 'ratings', minVotes: 500 });
 

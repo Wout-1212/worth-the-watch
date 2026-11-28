@@ -116,7 +116,7 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 
 `PRIVACY.md` must state precisely what *does* leave the browser:
 
-- Download of IMDb datasets from `datasets.imdbws.com`.
+- Download of IMDb datasets from `datasets.imdbws.com`: the first time when the user clicks it, after that automatically once a week (2026-11-28; can be set to monthly or off).
 - Clicking a badge opens IMDb (normal navigation).
 - Any future optional integration (Trakt) — opt-in only, documented when added.
 
@@ -399,7 +399,7 @@ GPL-3 → ideas only, no code.
 | **Ambiguity** | Guess: "most votes wins" (Lwolf12) or "newest wins" (Rating Watch) or OMDb's first hit | Confidence score; below threshold → `IMDb ?`; user can fix. Title variants (stripped suffixes) lower confidence |
 | **User corrections** | None in the analysed repos (only FlixMonkey has it) | Edit match on badge, stored as user data, survives dataset rebuilds |
 | **Watched status** | None of the overlays have it | Core feature, local, with CSV import |
-| **Dataset refresh** | Lwolf12: A/B flip + weekly 9 MB ratings pass + monthly full rebuild | Adopt the same pattern (see §7.4) |
+| **Dataset refresh** | Lwolf12: A/B flip + weekly 9 MB ratings pass + monthly full rebuild | A/B flip adopted; **weekly full rebuild instead** of the two speeds (2026-11-28, §7.4): without Lwolf12's OMDb fallback, new releases would stay unrated for weeks |
 | **Lazy lookups** | Lwolf12: `IntersectionObserver`; others scan everything on every mutation | `IntersectionObserver` + in-flight de-dupe + batching |
 | **Badge rendering** | Global CSS + inserted nodes; Rating Watch uses CSS `attr()` | Shadow-root badge (isolated styles); test `attr()` as a fallback |
 | **Selectors** | CSS classes (break often) vs `data-uia`/`aria-label`/JSON-LD (stable) | Prefer ids, `data-*`, ARIA, JSON-LD, site API data; never hashed classes. Record per adapter in `docs/ADAPTERS.md` |
@@ -572,7 +572,7 @@ The full dumps are ~280 MB → first-run friction. Plan:
    **The IMDb host permission is required, not optional:** `datasets.imdbws.com` sends no CORS headers, so only an extension context with `host_permissions` for it may download the files.
 6. Show download/build progress; handle failures and interrupted downloads (retry, resume where possible).
    - **A/B stores** (from Lwolf12, §6.2): build into the inactive store, then flip a single pointer, so lookups never see a half-built DB and a cancelled build changes nothing.
-   - **Two refresh speeds:** a weekly ratings-only pass over `title.ratings.tsv.gz` (~9 MB) updating a separate `tconst → {rating, votes}` store, and a full rebuild (~280 MB) only monthly.
+   - **Refresh (decided 2026-11-28): a full rebuild once a week**, automatically (`src/background/dataset-refresh.ts`). Weighed against the brief's two speeds (weekly 9 MB ratings pass + monthly full rebuild, from Lwolf12): that saves bandwidth (~0.3 vs ~1.2 GB a month), but new releases on the streaming sites would stay unrated until the next full rebuild (Lwolf12 covers that gap with OMDb, we have no such source) and it needs a separate ratings store. An alarm checks every 6 hours what is due (`refreshPlan`, shared with the dashboard): never before the user's first manual download; at once when the data format changed or the episodes are missing in tracking mode; otherwise 7 days after the last build (setting: weekly / monthly / only manually). Failed or cancelled automatic attempts wait 1 h, 6 h, then 24 h. Skips connections that report data saving. The old data stays live during the build (A/B slots).
    - **Two-stage first build:** make titles/ratings live before optional extras (AKAs), so badges appear sooner.
 7. **Verify IMDb's current dataset terms** before deciding how data is downloaded, stored or distributed. Downloading in each user's browser doesn't automatically settle every licensing question.
 
@@ -830,7 +830,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 
 **V1.0 — Prime Video ratings + watched (week 1–2)**
 - [x] Fixture cleaner (`pnpm fixture:clean`) + cleaned Prime home page; *still to save: category, search, detail page*
-- [x] IMDb dataset download + IndexedDB build in offscreen worker, with progress, cancel and manual retry (dashboard card) — **first real run in Opera GX: 572,346 titles in 24 s** (2026-11-22); automatic weekly refresh + retry later
+- [x] IMDb dataset download + IndexedDB build in offscreen worker, with progress, cancel and manual retry (dashboard card) — **first real run in Opera GX: 572,346 titles in 24 s** (2026-11-22); **automatic weekly refresh with retry (2026-11-28)**: alarm every 6 h, `refreshPlan`, setting weekly / monthly / manual, "updated … ago · next update in …" in dashboard and popup
 - [x] Schema v1 with separate IMDb / user stores: `wtw-imdb` (rebuildable) and `wtw-user` (`src/db/user.ts`: profiles, watched; `matches` comes as version 2 with match correction)
 - [x] Prime adapter: detect tiles, extract Prime id + title + type + season + progress (`docs/ADAPTERS.md`); page watcher for rows that load while scrolling still to do
 - [x] Matcher with confidence, diagnostics, `IMDb ?` fallback (`src/matching/match.ts`): title variants (alt title, part before `:`, credit prefix, leading "The") at lower confidence; type and year filters (series: year within the run); vote-ratio confidence; low-vote guards. On 335 real Prime tiles: **301 confident, 16 `IMDb ?`, 18 none**; every confident result reviewed, wrong ones turned into rules (`docs/ADAPTERS.md`)
