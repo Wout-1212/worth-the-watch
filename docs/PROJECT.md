@@ -183,6 +183,7 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 | Streaming availability ("where to stream in your country") | Later | TMDB watch providers (JustWatch data, attribution required) |
 | Extra adapters: Streamz, HBO Max | Later | |
 | Auto-detect the active streaming profile | Medium | Switch viewer profile automatically (Netflix first) |
+| **Shared match fixes** (decided 2026-11-28) | Medium, in steps | Every user now fixes the same few wrong matches themselves. Steps, each only when the previous one isn't enough: **1)** the maintainer's own fixes ship with the extension (dashboard "Export fixes" → a JSON file in the repo → bundled; user fixes still win; no server, no permission, no privacy change; ~half a day) — **before the first public release**; **2)** "Suggest this fix" opens a pre-filled GitHub issue, reviewed by hand (~1–2 h); **3)** download the list weekly from GitHub instead of per release (+1 day, one extra host permission); **4)** full community system: Laravel API + admin panel (Filament), anonymous opt-in submissions, auto-approve only when several users agree, per country (Prime titles differ per country) — 1–3 weeks + hosting, **only if there are real users**. Order of trust: own fix > approved shared fix > Wikidata id > matcher |
 | Localised titles (IMDb `title.akas`) | **Medium** (raised 2026-11-22) | Prime Video shows local release titles even with an English UI ("Cash Truck" = *Wrath of Man*, "Altijd Kerst", French/Dutch originals): AKAs for BE/NL/FR/DE would add the right candidate. Large extra download, ~50 MB stored (§6.2 Lwolf12) |
 | Phone/TV companion app | Later, separate project | Only if there's real demand; different platform and store |
 
@@ -200,6 +201,7 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 | Automatic tracking (beyond the Netflix progress-bar signal) | V2, after manual tracking is proven |
 | Scraping Rotten Tomatoes / Metacritic / Letterboxd | Not allowed and fragile; only official or user-provided data (§15) |
 | Re-sorting or filtering the streaming site's own rows | Fights the site's layout; the "seen in catalog" list covers this later |
+| Community match-fix backend (step 4 above) | Not before there are users (2026-11-28): the bundled maintainer list (step 1) covers the need at no cost |
 | Public "streaming hub" with shared recommendations ("people who watched X also liked Y") | A separate product (idea 2026-11-28): needs a backend, accounts, a privacy policy and catalog data per country (JustWatch via TMDB, or paid APIs). Conflicts with local-first. The personal "What to watch" page covers the useful part |
 | Ratings on Chromecast / Google TV screen | Not possible: native TV apps, no extensions, Android TV doesn't let apps draw over others. Casting a Chrome tab still shows badges while browsing; what's watched on TV arrives via the Netflix CSV import (history covers all devices) |
 
@@ -451,15 +453,15 @@ idMap:    { key: `${service}:${serviceId}`, tconst }   // Wikidata bulk mapping,
 akas:     { tconst, title, region }          // later; keep only BE, NL, FR, US, GB + original
 
 // User data (NEVER touched by a dataset rebuild)
+// Built 2026-11-28 (wtw-user version 2) as the user's match FIXES only; automatic
+// matches are not stored (they are recomputed and cached in memory).
 matches: {
-  key: `${service}:${serviceId}`,
-  tconst: string | null,
-  confidence: number,
-  source: 'auto' | 'user',
-  manuallyVerified: boolean,
-  matchMethod: 'serviceIdCache' | 'exactTitle' | 'aka' | 'fuzzy' | 'user',
-  titleMatched: string,          // which title/aka string produced the match
-  yearMatched: number | null,
+  key: `${service}:${type}:${normalizedTitle}`,   // same title = same fix (all rows, all seasons)
+  service, type?, title, rawTitle,
+  tconst: string | null,         // null = "not on IMDb": no badge
+  source: 'user',
+  serviceIds: string[],          // tiles it was set from (diagnostics)
+  createdAt: number,
   updatedAt: number,
 }
 profiles: { id, name, createdAt }   // viewer profiles ("Who's watching?"); later: linked streaming profile ids
@@ -489,7 +491,7 @@ The diagnostic match fields (`matchMethod`, `titleMatched`, `yearMatched`) expla
 
 #### Backup plan (export / import) — planned 2026-11-28, **deferred**
 
-**Not now.** Build it once the user-data schema has settled: after viewer profiles (UI), match corrections (`matches` store) and the watchlist decision. A backup format written before then would need migrating itself. Low priority: switching browser or PC is rare, and the Prime history import already rebuilds most statuses (only manual ones would be lost).
+**Not now.** Build it once the user-data schema has settled: after viewer profiles (UI) and the watchlist decision (match fixes, the `matches` store, are done since 2026-11-28). A backup format written before then would need migrating itself. Low priority: switching browser or PC is rare, and the Prime history import already rebuilds most statuses (only manual ones would be lost).
 
 **What goes in the file** (user data only; everything else can be rebuilt):
 
@@ -527,7 +529,7 @@ The diagnostic match fields (`matchMethod`, `titleMatched`, `yearMatched`) expla
 3. **Candidate search** in `primaryTitle`, `originalTitle` and `akas` (regions BE/NL/FR first).
 4. **Score candidates**: exact title > aka match; year ±1; type (movie vs tvSeries); more votes as tie-breaker.
 5. **Confidence threshold**: below threshold → show `IMDb ?` (never a wrong score).
-6. **User override**: pencil/edit on badge → paste IMDb URL/ID → stored with `source: 'user'`, `manuallyVerified: true`.
+6. **User override** (built 2026-11-28): in the hover card, confirm a guess ("Yes, that's it"), paste the right IMDb link, or mark "Not on IMDb". Stored per service + type + cleaned title, checked before the matcher (`src/background/match-fixes.ts`); undo from the card or the dashboard's "Your match fixes".
 
 ### 7.4 IMDb dataset: size, filtering, terms
 
@@ -843,7 +845,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 
 **V1.1 — Data (week 3)**
 - [x] Prime watch-history page import (preview, idempotent): panel on `/settings/watch-history` (`src/content/history-import.ts`, reader `src/content/adapters/prime-history.ts`). Page data + a small in-page `fetch` hook for older history (`prime-history-hook.js`); "Load full history" scrolls the page. Films → Watched; series → Watching, or Watched for the ones ticked as finished in the review list (pre-ticked when IMDb says the series ended AND the history covers every season, ≥80% of its episodes: needs the episodes file, `DATASET_FORMAT` 2, tracking mode only); only confident matches; `IMDb ?` / not found are listed and skipped. *Built against the structure described by a public-domain exporter; live check + real fixture still to do*
-- [ ] Manual match correction (edit IMDb ID)
+- [x] Manual match correction: hover card → "Yes, that's it" / "Fix match…" (paste IMDb link, preview, save) / "Not on IMDb"; applies to every tile with the same title, the history import too; undo in the card or the dashboard list. User DB version 2 (`matches`), with an upgrade test
 - [ ] JSON export/import with validation + pre-import backup — **deferred** until the user-data schema has settled (plan in §7.2, "Backup plan")
 - [ ] Wikidata bulk ID mapping (verify Prime/Disney+ property numbers; Netflix = P1874)
 - [x] Auto *Watching* from Prime "Continue watching" progress bars (any progress > 0 on a confident match; reported once per title per page, `status:auto`). Automatic sources only move a status forward (none → Watching → Watched) and never touch a manual status or Not interested (`setStatus`)
@@ -853,6 +855,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [ ] Netflix adapter (`data-uia` + `aria-label`) + Netflix CSV import
 
 **Publishing (when V1.3 is stable)**
+- [ ] Ship the maintainer's match fixes with the extension (shared match fixes, step 1 in the Later table)
 - [ ] README with screenshots, architecture diagram, demo video
 - [ ] PRIVACY.md final
 - [ ] Chrome Web Store listing (one-time developer fee)
