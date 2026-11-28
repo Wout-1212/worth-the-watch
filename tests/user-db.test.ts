@@ -88,6 +88,14 @@ describe('user database', () => {
     expect((await userDb.watched.get(`${P}:tt1`))?.source).toBe('manual');
   });
 
+  it('remembers which streaming profile an automatic status came from', async () => {
+    await setStatus(P, 'tt1', 'watching', { source: 'progressBar', streamingProfile: 'Alex' });
+    expect((await userDb.watched.get(`${P}:tt1`))?.streamingProfile).toBe('Alex');
+    // A manual status is the user's own word: no streaming profile attached.
+    await setStatus(P, 'tt1', 'watched', manual);
+    expect((await userDb.watched.get(`${P}:tt1`))?.streamingProfile).toBeUndefined();
+  });
+
   it('keeps the first watched date and the service id', async () => {
     await setStatus(P, 'tt1', 'watched', { ...manual, serviceId: 'amzn1.x', now: 1000 });
     await setStatus(P, 'tt1', 'watching', { ...manual, now: 2000 });

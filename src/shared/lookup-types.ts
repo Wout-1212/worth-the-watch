@@ -58,6 +58,8 @@ export interface AutoStatusChange extends StatusChange {
   source: 'progressBar' | 'history';
   /** When it was watched (history import); epoch ms. */
   watchedAt?: number;
+  /** The streaming profile it was seen on (lets wrong-profile data be found later). */
+  streamingProfile?: string;
 }
 
 export type TileLookup =

@@ -22,6 +22,7 @@ import type { SiteAdapter, TileInfo } from './types';
  */
 
 const TILE_SELECTOR = 'article[data-testid="card"]';
+const ACTIVE_PROFILE = 'active-profile-';
 
 /** nodeType instead of `instanceof HTMLElement`: works across frames (and in tests). */
 const isElement = (node: ParentNode): node is HTMLElement => (node as Node).nodeType === 1;
@@ -105,6 +106,16 @@ export const primeAdapter: SiteAdapter = {
       tiles.push(tile);
     }
     return tiles;
+  },
+
+  // The account menu on every page: data-testid="active-profile-<name>" (twice,
+  // identical). Prime shows no id for the active profile, only the name.
+  activeProfile(doc) {
+    const testId = doc
+      .querySelector(`[data-testid^="${ACTIVE_PROFILE}"]`)
+      ?.getAttribute('data-testid');
+    const name = testId?.slice(ACTIVE_PROFILE.length).trim();
+    return name || null;
   },
 
   badgeAnchor(tile) {

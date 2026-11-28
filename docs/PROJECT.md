@@ -110,7 +110,7 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 
 - No account required. **No login anywhere in V1**; a login only ever appears for an *optional* sync (V2) that users must switch on themselves.
 - No analytics or tracking.
-- Watched history and match corrections stay in local browser storage.
+- Watched history and match corrections stay in local browser storage. So does the **name of your own streaming profile** (to keep someone else's viewing out of your list); it is never sent anywhere.
 - Minimal, clearly explained site permissions.
 - User-controlled export and backup.
 
@@ -142,10 +142,11 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 - **History import:** Prime Video's watch-history page, read while the user has it open (Prime has no export). Netflix viewing activity CSV import when the Netflix adapter is built (preview, idempotent; §7.5).
 - JSON export/import backup.
 
-**Viewer profiles** (streaming accounts are often shared)
-- Watched statuses are stored **per viewer profile** ("Who's watching?" in the popup, e.g. *Alex*, *Sam*). Matches and IMDb data are shared, as they aren't personal.
-- History imports go into the selected viewer profile (Prime's history page and Netflix's CSV are per streaming profile anyway).
-- Later: auto-select the viewer profile from the active Netflix profile.
+**Viewer profiles → "your streaming profile" guard** (decision 2026-11-28, replaces the planned "Who's watching?" switcher)
+- One browser is almost always one person; people who share a computer use separate **browser** profiles, and each gets its own extension data. Similar projects (Universal Trakt Scrobbler, netflix-statistics, WatchTrail) don't build a switcher either.
+- The real risk is someone else's **streaming** profile in your browser: automatic tracking would record their viewing. So the extension remembers which streaming profile is yours (by name: Prime shows no id for the active profile; first one seen in tracking mode, changeable) and **automatic tracking (progress bars, history import) only runs on it**. Badges, ratings, the hover card, manual statuses and match fixes work on every profile.
+- The history panel always shows which profile's history it reads; automatic statuses store the streaming profile they came from (`streamingProfile`), so wrong-profile data could be found and removed later.
+- Statuses stay keyed per viewer profile under the hood (one automatic `default` profile), so a switcher can still be added without a migration if people ask for it.
 
 **Two modes, one extension** (chosen on first run, changeable in settings)
 - **Ratings only:** badges + hover card; no watched UI; smaller download (skips the episodes file).
@@ -182,7 +183,7 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 | Recommendations (genres, ratings, directors, actors — no AI needed) | Later | Optional assistance, not the core |
 | Streaming availability ("where to stream in your country") | Later | TMDB watch providers (JustWatch data, attribution required) |
 | Extra adapters: Streamz, HBO Max | Later | |
-| Auto-detect the active streaming profile | Medium | Switch viewer profile automatically (Netflix first) |
+| Viewer-profile switcher ("Who's watching?") | Only if asked for | Dropped from V1 (2026-11-28, see §5): one browser = one person. The active streaming profile is already detected (`SiteAdapter.activeProfile`), so linking streaming profiles to viewer profiles would be the way to do it |
 | **Shared match fixes** (decided 2026-11-28) | Medium, in steps | Every user now fixes the same few wrong matches themselves. Steps, each only when the previous one isn't enough: **1)** the maintainer's own fixes ship with the extension (dashboard "Export fixes" → a JSON file in the repo → bundled; user fixes still win; no server, no permission, no privacy change; ~half a day) — **before the first public release**; **2)** "Suggest this fix" opens a pre-filled GitHub issue, reviewed by hand (~1–2 h); **3)** download the list weekly from GitHub instead of per release (+1 day, one extra host permission); **4)** full community system: Laravel API + admin panel (Filament), anonymous opt-in submissions, auto-approve only when several users agree, per country (Prime titles differ per country) — 1–3 weeks + hosting, **only if there are real users**. Order of trust: own fix > approved shared fix > Wikidata id > matcher |
 | Localised titles (IMDb `title.akas`) | **Medium** (raised 2026-11-22) | Prime Video shows local release titles even with an English UI ("Cash Truck" = *Wrath of Man*, "Altijd Kerst", French/Dutch originals): AKAs for BE/NL/FR/DE would add the right candidate. Large extra download, ~50 MB stored (§6.2 Lwolf12) |
 | Phone/TV companion app | Later, separate project | Only if there's real demand; different platform and store |
@@ -491,7 +492,7 @@ The diagnostic match fields (`matchMethod`, `titleMatched`, `yearMatched`) expla
 
 #### Backup plan (export / import) — planned 2026-11-28, **deferred**
 
-**Not now.** Build it once the user-data schema has settled: after viewer profiles (UI) and the watchlist decision (match fixes, the `matches` store, are done since 2026-11-28). A backup format written before then would need migrating itself. Low priority: switching browser or PC is rare, and the Prime history import already rebuilds most statuses (only manual ones would be lost).
+**Not now.** Build it once the user-data schema has settled: after the watchlist decision (match fixes, the `matches` store, are done since 2026-11-28; the viewer-profile UI was dropped). A backup format written before then would need migrating itself. Low priority: switching browser or PC is rare, and the Prime history import already rebuilds most statuses (only manual ones would be lost).
 
 **What goes in the file** (user data only; everything else can be rebuilt):
 
@@ -838,7 +839,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [x] Hover card (`src/content/hover-card.ts`): opens on badge hover (300 ms), one card per page on `document.body`; title, year, type, runtime, genres, votes, status buttons, IMDb link. Uncertain matches: best guess + IMDb search, **no status buttons** (a status must never land on a guessed title). *Unit-tested; live check on Prime still to do*
 - [x] Manual statuses (Watching / Watched / Not interested): icon in the badge (▶ ✓ ✕), Watched + Not interested tiles dimmed (`dimWatched` setting); click the active status again to clear it; changes show in every open tab
 - [x] Minimal settings: min votes, dim watched on/off, mode (ratings only / ratings + tracking): all three in the dashboard and applied live in open tabs
-- [ ] Viewer profiles (create, switch in popup) — *data already keyed per profile (`activeProfile` storage item, automatic default profile); UI is next*
+- [x] ~~Viewer profiles (create, switch in popup)~~ → "your streaming profile" guard (2026-11-28, §5): Prime profile detected by name, remembered as yours on first sight (dashboard: Forget; history page: "This is my profile"); progress bars and history import only on it; panel shows the profile; automatic statuses tagged with it
 - [ ] First-run onboarding (mode choice, dataset build progress)
 - [x] i18n set up: English only for now (2026-11-28), no hard-coded UI strings
 - [ ] **Use it for a week**, note issues

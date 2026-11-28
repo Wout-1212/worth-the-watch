@@ -113,3 +113,13 @@ fixesNotOnImdb: Not on IMDb
 fixesUnknownTitle: '$1 (not in the IMDb data)'
 fixesUndo: Undo
 fixesHint: A fix applies to every tile with the same title on that service, including all seasons.
+
+historyProfile: 'Profile: $1'
+historyOtherProfile: "You're on profile $1. Only the watch history of your own profile ($2) is imported, so someone else's viewing doesn't end up in your list."
+historyThisIsMine: This is my profile
+
+settingsProfilesHeading: Your streaming profiles
+settingsProfileSince: 'since $1'
+settingsProfileForget: Forget
+settingsProfilesNone: Not known yet. Opening a streaming site remembers the profile in use as yours.
+settingsProfilesHint: Continue watching and the watch-history import only count on this profile. Sharing a computer? Give each person their own browser profile.

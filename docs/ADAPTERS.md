@@ -25,6 +25,7 @@ The cleaner keeps only the main content, drops scripts, styles, images and track
 | Service id | `a[href*="/detail/<id>"]` | 26-character ids (`0GZH1FDV88XX8O44RGJV4CSWWQ`), **one per season** for series. Found on 253/253 tiles |
 | Entitlement | `data-card-entitlement`: `Entitled`, `Unentitled` | Not used yet (rent/buy tiles still get a rating) |
 | Progress | `[data-testid="progress-bar"][aria-valuenow]` | 0–100, on "Continue watching" tiles. For the automatic *Watching* status |
+| Active profile | `[data-testid^="active-profile-"]` (the rest of the attribute is the profile **name**) | In the account menu on every page, twice. No id for the active profile (only the *other* profiles have `pv-nav-change-profile-amzn1.actor.person.oid…`). Used by the "your profile" guard. Stripped from committed fixtures (personal); not found → tracking continues (fail open) |
 | Badge anchor | `[data-testid="packshot"]` | The artwork container. Badge **top-left**: Prime's own labels ("TRENDING", "TOP 10", "TOP DRAMA") are top-right, its logo bottom-right (checked live 2026-11-22) |
 | Year | `<script id="dv-web-page-hydration-data" type="application/json">`: objects with `releaseYear` + `link.url` (`/detail/<id>`) | Only rows present at page load (~1 in 4 tiles after scrolling). **For series it's the season's year.** Also has `runtime`, `categorizedGenres` (unused). The cleaner keeps only id + year |
 

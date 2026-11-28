@@ -1,5 +1,6 @@
 import { injectScript } from 'wxt/utils/inject-script';
 import type { AutoStatusChange, TileLookup, TileQuery } from '@/shared/lookup-types';
+import type { ProfileGuardState } from '@/shared/own-profile';
 import type { HistoryEntry, HistorySource, ServiceId } from './adapters/types';
 import { canHaveStatus } from './badge';
 import { PANEL_HOST_CLASS } from './own-nodes';
@@ -41,7 +42,10 @@ export type HistoryMessage =
   | 'historyDoneNote'
   | 'historyNoData'
   | 'historyFailed'
-  | 'historyClose';
+  | 'historyClose'
+  | 'historyProfile'
+  | 'historyOtherProfile'
+  | 'historyThisIsMine';
 
 export interface ImportPlan {
   /** Confident matches: what Import would write. */
@@ -185,11 +189,13 @@ export function seriesOf(plan: ImportPlan): SeriesSummary[] {
  * or Watched when the user ticked it as finished.
  *
  * @param finished IMDb ids of the series the user marked as finished.
+ * @param streamingProfile The streaming profile whose history this is (stored with each status).
  */
 export function importChanges(
   plan: ImportPlan,
   service: ServiceId,
   finished: ReadonlySet<string>,
+  streamingProfile?: string,
 ): AutoStatusChange[] {
   // Two history entries can match the same IMDb title (two seasons): one change, earliest date.
   const byTconst = new Map<string, AutoStatusChange>();
@@ -210,6 +216,7 @@ export function importChanges(
       service,
       ...(entry.serviceId && { serviceId: entry.serviceId }),
       ...(entry.watchedAt && { watchedAt: entry.watchedAt }),
+      ...(streamingProfile && { streamingProfile }),
     });
   }
   return [...byTconst.values()];
@@ -228,9 +235,18 @@ export interface HistoryImportOptions {
   loadStepMs?: number;
   /** Give up loading when nothing new arrived for this long. */
   loadIdleMs?: number;
+  /**
+   * Whose streaming profile this page shows. The history of someone else's
+   * profile is never imported (src/shared/own-profile.ts).
+   */
+  profile?: () => { state: ProfileGuardState; current: string | null; own: string | null };
+  /** "This is my profile": remember the active profile as the user's own. */
+  claimProfile?: () => Promise<void>;
 }
 
 export interface HistoryImport {
+  /** Draw again (e.g. after "your" profile changed). */
+  refresh(): void;
   stop(): void;
 }
 
@@ -294,6 +310,8 @@ export function startHistoryImport({
   injectHook = true,
   loadStepMs = 700,
   loadIdleMs = 20_000,
+  profile,
+  claimProfile,
 }: HistoryImportOptions): HistoryImport {
   const win = doc.defaultView ?? window;
   const entries = new Map<string, HistoryEntry>();
@@ -390,9 +408,14 @@ export function startHistoryImport({
   };
 
   const runImport = async (plan: ImportPlan) => {
+    // Checked again right before writing: the profile may have changed in another tab.
+    const who = profile?.();
+    if (who?.state === 'other') return render();
     setState({ kind: 'checking' });
     try {
-      const changed = await save(importChanges(plan, service, finished));
+      if (who?.state === 'unclaimed') await claimProfile?.();
+      const changes = importChanges(plan, service, finished, who?.current ?? undefined);
+      const changed = await save(changes);
       setState({ kind: 'done', changed });
     } catch (err) {
       setState({ kind: 'failed', message: String(err) });
@@ -445,6 +468,22 @@ export function startHistoryImport({
     panel.append(head);
     const actions = el('div', '', 'actions');
     const n = String(entries.size);
+
+    // Always show whose history this is (also on your own profile).
+    const who = profile?.();
+    if (who?.current) panel.append(el('p', t('historyProfile', [who.current]), 'muted'));
+
+    // Someone else's profile: explain, and offer to make it yours. No import.
+    const blocked = who?.state === 'other' && (state.kind === 'found' || state.kind === 'review');
+    if (blocked) {
+      panel.append(el('p', t('historyOtherProfile', [who.current ?? '?', who.own ?? '?'])));
+      actions.append(
+        button(t('historyThisIsMine'), () => void claimProfile?.().then(render), 'primary'),
+      );
+      panel.append(actions);
+      shadow.append(panel);
+      return;
+    }
 
     switch (state.kind) {
       case 'found':
@@ -575,5 +614,5 @@ export function startHistoryImport({
 
   mergeEntries(entries, source.read(doc));
   render();
-  return { stop };
+  return { refresh: render, stop };
 }

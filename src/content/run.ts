@@ -5,11 +5,18 @@ import { UI_LOCALE } from '@/shared/locale';
 import { sendMessage } from '@/shared/messaging';
 import { DEFAULT_SETTINGS, settings, type Settings } from '@/shared/settings';
 import type { TileLookup } from '@/shared/lookup-types';
-import { matchesRevision, watchedRevision } from '@/shared/user-state';
+import { claimProfile, profileGuard, type ProfileGuardState } from '@/shared/own-profile';
+import {
+  matchesRevision,
+  ownStreamingProfiles,
+  watchedRevision,
+  type OwnProfiles,
+} from '@/shared/user-state';
 import type { SiteAdapter, TileInfo } from './adapters/types';
 import { badgeView, canHaveStatus, removeAllBadges, renderBadge, type BadgeOptions } from './badge';
 import { startHistoryImport, type HistoryImport } from './history-import';
 import { startHoverCard, type CardContext, type CardOptions } from './hover-card';
+import { shouldDetectProgress } from './progress';
 import { createStatusStore } from './statuses';
 import { startWatcher } from './watcher';
 
@@ -58,6 +65,27 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     onChange: redraw,
   });
 
+  // Whose streaming profile is this? Automatic tracking only runs on yours.
+  // `null` until loaded: until then nothing automatic is reported.
+  let ownProfiles: OwnProfiles | null = null;
+  const currentProfile = () => adapter.activeProfile?.(document) ?? null;
+  const guardState = (): ProfileGuardState =>
+    profileGuard(ownProfiles?.[adapter.service], currentProfile());
+  let claiming = false;
+  let settingsLoaded = false; // ratings-only mode must never claim a profile
+  /** Nothing remembered yet: the profile in use now becomes "yours" (tracking mode only). */
+  const claimIfUnclaimed = () => {
+    const current = currentProfile();
+    if (!ownProfiles || !settingsLoaded || !badgeOptions.tracking || claiming || !current) return;
+    if (guardState() !== 'unclaimed') return;
+    claiming = true;
+    claimProfile(adapter.service, current)
+      .catch((err: unknown) =>
+        console.warn('[Worth The Watch] remembering the profile failed', err),
+      )
+      .finally(() => (claiming = false));
+  };
+
   const watcher = startWatcher({
     adapter,
     root: document,
@@ -69,15 +97,23 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
           ? statuses.get(result.match.tconst)
           : undefined;
       // A "Continue watching" progress bar means you started it: Watching.
-      // Only on a confident match; the background never lets it override a
-      // status you set yourself or downgrade Watched.
-      if (badgeOptions.tracking && canHaveStatus(result) && tile.progress) {
+      // Only on a confident match and on your own streaming profile; the
+      // background never lets it override a status you set yourself or
+      // downgrade Watched.
+      claimIfUnclaimed();
+      if (
+        ownProfiles &&
+        canHaveStatus(result) &&
+        shouldDetectProgress(badgeOptions.tracking, guardState(), result, tile)
+      ) {
+        const profile = currentProfile();
         statuses.detected({
           tconst: result.match.tconst,
           status: 'watching',
           source: 'progressBar',
           service: adapter.service,
           ...(tile.serviceId && { serviceId: tile.serviceId }),
+          ...(profile && { streamingProfile: profile }),
         });
       }
       const host = renderBadge(
@@ -115,6 +151,8 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     badgeOptions.minVotes = value.minVotes;
     badgeOptions.tracking = value.mode === 'ratingsAndTracking';
     badgeOptions.dimWatched = value.dimWatched;
+    settingsLoaded = true;
+    claimIfUnclaimed();
     watcher.rerender();
     card.refresh();
     syncHistory();
@@ -134,6 +172,15 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
         lookup: (queries) => sendMessage('tiles:lookup', queries),
         save: (changes) => sendMessage('status:auto', changes),
         t,
+        profile: () => ({
+          state: guardState(),
+          current: currentProfile(),
+          own: ownProfiles?.[adapter.service]?.name ?? null,
+        }),
+        claimProfile: async () => {
+          const current = currentProfile();
+          if (current) await claimProfile(adapter.service, current);
+        },
       });
     } else if (!wanted && historyImport) {
       historyImport.stop();
@@ -145,6 +192,17 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
 
   void settings.getValue().then(applySettings);
   const unwatchSettings = settings.watch(applySettings);
+
+  // Your profile is known (or changed in the dashboard / on another tab): progress
+  // bars skipped so far get their chance now (each is reported once per page).
+  const applyOwnProfiles = (value: OwnProfiles) => {
+    ownProfiles = value;
+    claimIfUnclaimed();
+    watcher.rerender();
+    historyImport?.refresh();
+  };
+  void ownStreamingProfiles.getValue().then(applyOwnProfiles);
+  const unwatchProfiles = ownStreamingProfiles.watch(applyOwnProfiles);
 
   // A status changed (in this tab or another one): re-read the statuses on this page.
   const unwatchRevision = watchedRevision.watch(() => void statuses.refresh());
@@ -167,6 +225,7 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     unwatchSettings();
     unwatchRevision();
     unwatchMatches();
+    unwatchProfiles();
     removeAllBadges(document);
   });
 }

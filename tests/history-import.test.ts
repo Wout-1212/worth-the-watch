@@ -240,6 +240,74 @@ describe('startHistoryImport (panel)', () => {
     expect(text()).toContain('historyFound(1)');
   });
 
+  describe('streaming profile', () => {
+    type Who = {
+      state: 'own' | 'other' | 'unclaimed' | 'unknown';
+      current: string | null;
+      own: string | null;
+    };
+    const start = (
+      who: { value: Who },
+      save = vi.fn(async (c: AutoStatusChange[]) => c.length),
+    ) => {
+      const claimProfile = vi.fn(async () => {
+        who.value = { ...who.value, state: 'own', own: who.value.current };
+      });
+      panel = startHistoryImport({
+        doc: document,
+        source: source([entry('film', 'movie')]),
+        service: 'prime',
+        lookup: async (qs) => qs.map((q) => rated(q.key, 'tt1')),
+        save,
+        t,
+        injectHook: false,
+        profile: () => who.value,
+        claimProfile,
+      });
+      return { save, claimProfile };
+    };
+
+    it('always shows whose history this is', () => {
+      start({ value: { state: 'own', current: 'Alex', own: 'Alex' } });
+      expect(text()).toContain('historyProfile(Alex)');
+    });
+
+    it("never imports from someone else's profile, but lets you claim it", async () => {
+      const who = { value: { state: 'other', current: 'Partner', own: 'Alex' } as Who };
+      const { claimProfile } = start(who);
+      expect(text()).toContain('historyOtherProfile(Partner,Alex)');
+      expect(text()).not.toContain('historyCheck');
+
+      click('historyThisIsMine');
+      await flush();
+      expect(claimProfile).toHaveBeenCalled();
+      expect(text()).toContain('historyCheck');
+    });
+
+    it('refuses to import when the profile changed after checking (another tab)', async () => {
+      const who = { value: { state: 'own', current: 'Alex', own: 'Alex' } as Who };
+      const { save } = start(who);
+      click('historyCheck');
+      await flush();
+      who.value = { state: 'other', current: 'Partner', own: 'Alex' };
+      click('historyImport');
+      await flush();
+      expect(save).not.toHaveBeenCalled();
+      expect(text()).toContain('historyOtherProfile(Partner,Alex)');
+    });
+
+    it('claims an unclaimed profile on import, and tags each status with it', async () => {
+      const who = { value: { state: 'unclaimed', current: 'Alex', own: null } as Who };
+      const { save, claimProfile } = start(who);
+      click('historyCheck');
+      await flush();
+      click('historyImport');
+      await flush();
+      expect(claimProfile).toHaveBeenCalled();
+      expect(save.mock.calls[0]![0][0]).toMatchObject({ tconst: 'tt1', streamingProfile: 'Alex' });
+    });
+  });
+
   it('closes with the × button', () => {
     panel = startHistoryImport({
       doc: document,

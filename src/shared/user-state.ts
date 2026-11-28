@@ -1,4 +1,5 @@
 import { storage } from 'wxt/utils/storage';
+import type { StreamingService } from './lookup-types';
 
 /**
  * Small pieces of user state in chrome.storage.local. Unlike IndexedDB,
@@ -25,5 +26,24 @@ export const watchedRevision = storage.defineItem<number>('local:watchedRevision
 /** Bumped after every match fix change: tabs look their tiles up again. */
 export const matchesRevision = storage.defineItem<number>('local:matchesRevision', {
   fallback: 0,
+  version: 1,
+});
+
+export interface OwnProfile {
+  /** The profile's name as the site shows it (local only, never sent anywhere). */
+  name: string;
+  /** When it was remembered (epoch ms). */
+  since: number;
+}
+
+export type OwnProfiles = Partial<Record<StreamingService, OwnProfile>>;
+
+/**
+ * "Your" streaming profile per service. Automatic tracking (progress bars,
+ * history import) only runs on it, so someone else's viewing on this
+ * computer doesn't end up in your list (src/shared/own-profile.ts).
+ */
+export const ownStreamingProfiles = storage.defineItem<OwnProfiles>('local:ownStreamingProfiles', {
+  fallback: {},
   version: 1,
 });

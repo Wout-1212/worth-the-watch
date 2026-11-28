@@ -42,6 +42,7 @@ export async function applyAutoStatuses(changes: AutoStatusChange[]): Promise<nu
       service: c.service,
       ...(c.serviceId && { serviceId: c.serviceId }),
       ...(c.watchedAt && { watchedAt: c.watchedAt }),
+      ...(c.streamingProfile && { streamingProfile: c.streamingProfile }),
     });
     if (applied) changed++;
   }

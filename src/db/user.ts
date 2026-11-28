@@ -28,6 +28,8 @@ export interface WatchedRecord {
   watchedAt: number;
   updatedAt: number;
   source: StatusSource;
+  /** Automatic statuses: the streaming profile they came from. Not indexed (no schema change). */
+  streamingProfile?: string;
 }
 
 /** A user's match fix (docs/PROJECT.md §7.1). Shared by all profiles: it's about the title, not the viewer. */
@@ -98,6 +100,8 @@ export interface SetStatusOptions {
   serviceId?: string;
   /** When it was watched, if known (history import); defaults to `now`. */
   watchedAt?: number;
+  /** Automatic sources: which streaming profile it was seen on. */
+  streamingProfile?: string;
   now?: number;
 }
 
@@ -117,7 +121,7 @@ export async function setStatus(
   profileId: string,
   tconst: string,
   status: WatchStatus | null,
-  { source, service, serviceId, watchedAt, now = Date.now() }: SetStatusOptions,
+  { source, service, serviceId, watchedAt, streamingProfile, now = Date.now() }: SetStatusOptions,
 ): Promise<boolean> {
   const key = keyOf(profileId, tconst);
   return userDb.transaction('rw', userDb.watched, async () => {
@@ -148,6 +152,7 @@ export async function setStatus(
           : (existing?.watchedAt ?? 0),
       updatedAt: now,
       source,
+      ...(streamingProfile && { streamingProfile }),
     });
     return true;
   });

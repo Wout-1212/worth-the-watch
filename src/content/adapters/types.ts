@@ -45,6 +45,12 @@ export interface SiteAdapter {
   observedAttributes?: string[];
   /** The service's watch-history page, if it has one we can read. */
   history?: HistorySource;
+  /**
+   * Name of the streaming profile in use ("who's watching" on the site), or
+   * null when the page doesn't show it. Automatic tracking only runs on the
+   * user's own profile (src/shared/own-profile.ts).
+   */
+  activeProfile?(doc: Document): string | null;
 }
 
 /** One title from a watch history (episodes of a series folded into one entry). */

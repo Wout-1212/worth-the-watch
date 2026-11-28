@@ -1,8 +1,13 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue';
 import { i18n } from '#i18n';
 import { useSettings } from '@/composables/useSettings';
 import { buildLabel } from '@/shared/build-info';
+import { UI_LOCALE } from '@/shared/locale';
+import type { StreamingService } from '@/shared/lookup-types';
+import { forgetProfile } from '@/shared/own-profile';
 import type { Mode } from '@/shared/settings';
+import { ownStreamingProfiles, type OwnProfiles } from '@/shared/user-state';
 import DatasetCard from './DatasetCard.vue';
 import MatchFixesCard from './MatchFixesCard.vue';
 
@@ -21,6 +26,26 @@ function onMinVotesChange(event: Event): void {
 function onDimWatchedChange(event: Event): void {
   void update({ dimWatched: (event.target as HTMLInputElement).checked });
 }
+
+// "Your streaming profiles": automatic tracking only runs on these (src/shared/own-profile.ts).
+const SERVICE_NAMES: Record<StreamingService, string> = {
+  prime: 'Prime Video',
+  netflix: 'Netflix',
+  disney: 'Disney+',
+};
+const ownProfiles = ref<OwnProfiles>({});
+let unwatchProfiles: (() => void) | undefined;
+onMounted(async () => {
+  ownProfiles.value = await ownStreamingProfiles.getValue();
+  unwatchProfiles = ownStreamingProfiles.watch((value) => (ownProfiles.value = value));
+});
+onUnmounted(() => unwatchProfiles?.());
+
+const profileRows = () =>
+  (Object.keys(SERVICE_NAMES) as StreamingService[]).flatMap((service) => {
+    const own = ownProfiles.value[service];
+    return own ? [{ service, name: own.name, since: own.since }] : [];
+  });
 </script>
 
 <template>
@@ -56,6 +81,29 @@ function onDimWatchedChange(event: Event): void {
         <input type="checkbox" :checked="settings.dimWatched" @change="onDimWatchedChange" />
         <span>{{ i18n.t('settingsDimWatched') }}</span>
       </label>
+
+      <div v-if="settings.mode === 'ratingsAndTracking'" class="field">
+        <span>{{ i18n.t('settingsProfilesHeading') }}</span>
+        <ul v-if="profileRows().length" class="profiles">
+          <li v-for="row in profileRows()" :key="row.service">
+            <span>
+              {{ SERVICE_NAMES[row.service] }}: <strong>{{ row.name }}</strong>
+              <span class="muted">
+                ({{
+                  i18n.t('settingsProfileSince', [
+                    new Date(row.since).toLocaleDateString(UI_LOCALE),
+                  ])
+                }})</span
+              >
+            </span>
+            <button type="button" class="secondary" @click="forgetProfile(row.service)">
+              {{ i18n.t('settingsProfileForget') }}
+            </button>
+          </li>
+        </ul>
+        <small v-else>{{ i18n.t('settingsProfilesNone') }}</small>
+        <small>{{ i18n.t('settingsProfilesHint') }}</small>
+      </div>
     </section>
 
     <MatchFixesCard />
@@ -107,6 +155,29 @@ h2 {
 
 .field small {
   color: var(--wtw-muted);
+}
+
+.profiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.profiles li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.muted {
+  color: var(--wtw-muted);
+}
+
+.secondary {
+  background: transparent;
+  color: var(--wtw-text);
+  border: 1px solid var(--wtw-border);
 }
 
 select,

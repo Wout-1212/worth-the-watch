@@ -7,6 +7,8 @@ Free, local-first, no account.
 
 ## What it does
 
+> Sharing a computer? Give each person their own browser profile: each one gets its own Worth The Watch data. Within one browser, automatic tracking only counts on *your* streaming profile.
+
 - Shows the IMDb rating and vote count on every browse tile, with `IMDb ?` when a match is uncertain. Click the badge to open IMDb.
 - Hover the badge for details (title, year, type, runtime, genres, votes) and to mark the title **Watching / Watched / Not interested**. Watched and Not interested tiles are dimmed. Statuses are kept per viewer profile (managing profiles comes next).
 - Keeps your data in your browser. No account, no analytics. IMDb data is downloaded once, from IMDb, into your browser.
