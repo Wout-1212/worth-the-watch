@@ -71,6 +71,42 @@ Still at risk: **Cash Truck** → the 2004 film, but in some countries *Wrath of
 
 To verify: open the page with the extension loaded and check the panel's count and matches. A saved copy of this page **is your viewing history**: keep it in the git-ignored `raw/` folder only, never as a committed fixture (and the cleaner would strip the `<script>` that holds the data anyway). Check especially: is the JSON really in the page, do the scroll loads go through `fetch` (not XHR), and is a film/series ever listed without `/detail/` link.
 
-## Disney+ · Netflix
+## Disney+ (`www.disneyplus.com`)
 
-Not started (order: Prime Video → Disney+ → Netflix, see `docs/PROJECT.md` §11).
+**Status:** researched 2026-11-28, adapter not built yet. Snapshots in `tests/fixtures/disney/raw/` (git-ignored: profile name, Continue watching): home, a category, search ("star"), a movie and a series page (saved with their shadow roots via `getHTML({ shadowRoots })`), plus `disney-api.json`, a recording of Disney+'s own data responses while clicking through. A Disney+ fixture cleaner is still to write before anything is committed.
+
+**Not shadow DOM any more.** Each page has only 2 shadow roots; the cards are plain DOM.
+
+### Cards
+
+Every title card is `a[data-testid="set-item"]` with `data-item-id="<uuid>"`, `href="/<locale>/browse/entity-<uuid>"` and an `aria-label`. One rule covers all card types:
+
+| Where | Container `data-testid` | Count (home) | Notes |
+|---|---|---|---|
+| Rows | `set-shelf` › `set-shelf-item` | ~190 | label usually with year ("Releasedatum 2023") |
+| Big carousel at the top | `hero-carousel-shelf` › `hero-carousel-shelf-item` | 15 | label with year |
+| "Hero inline" rows | `hero-inline-set-shelf` | 15 | label without year |
+| Continue watching | `cw-set-item-wrapper` (+ link `cw-set-item-metadata`) | 4 | label "… Seizoen 7, aflevering 9, … Nog 22 minuten" for series; a progress bar |
+| Category grid, search results | `set-grid` | 50 each | search labels with year and genres |
+| Suggestions on a detail page | `set-grid` | 8 | label with title only |
+| Episodes on a series page | `set-item` (not a link) | – | **no badge**: episodes have no rating in our data; they show "100 procent voltooid" (later: automatic Watched) |
+
+The `aria-label` is a sentence **in the interface language** ("<title> [brand] Classificatie 12+ Releasedatum 2026. Genre …. Selecteer voor informatie over deze titel."), with branding glued on ("Disney+ Original", "Hulu Original Series", "Hulu Generic"). Titles are **localized** ("Vaiana" = *Moana*, "De Mandalorian"). No movie/series type on the card. → Use the label only as a fallback.
+
+### Disney+'s own data (the better source)
+
+Disney+ loads everything from `disney.api.edge.bamgrid.com/explore/v1.21/…` (`page/…`, `set/<id>` for rows loaded later, `search`, `userState`); the page HTML has no data. Each title item: `id` (= the card's `data-item-id`), `visuals.title` (localized, but without branding), `visuals.metastringParts.releaseYearRange.startYear`, `runtime` (films only), genres, and its **type hidden in the base64 `infoBlock`** (decodes to `urn:ds:cmp:eva:movie/…` / `series` / `event` / `episode`). In the recording: 133 films (all with a runtime), 90 series, 20 sports events, 3 episodes. Read like the Prime history hook: a small in-page `fetch` hook.
+
+### Matching (measured 2026-11-28, `WTW_REAL_DATA=1 pnpm test dataset-real`)
+
+211 Disney+ films + series from the recording, current matcher (title + type + year): **152 confident (72%), 15 `IMDb ?`, 44 no match.** No wrong confident match found. Causes of the misses:
+
+- **Wikidata knows the Disney+ id** (P13902 "Disney+ browse ID", `entity-<uuid>`, the card's id): 141 of the 211 titles have an exact IMDb id there, rescuing **35 of the 57** failing titles, including the Dutch ones (Vaiana, De Kronieken van Narnia, Rapunzel = *Tangled*, Frozen 2, De Klokkenluider van de Notre Dame). Small (≈2,800 rows): can be bundled with the extension at build time, CC0.
+- **Title rules** for most of the rest: strip `™`; brand prefixes ("Marvel Studios' ", "Disney Pixar ", "Disney's "); "Star Wars: The Force Awakens (Episode VII)" → "Star Wars: Episode VII - The Force Awakens"; Dutch article "De"/"Het" → "The", "De Film" → "The Movie"; suffixes "(Shorts)", "(Series)", "(2025)"; ", The" at the end; "Frozen 2" ↔ "Frozen II".
+- **Left:** Dutch-only titles not in Wikidata (e.g. "Star Wars: Jonge Jedi Avonturen", "Gereed voor de Landing: …") would need IMDb's alternative titles (`title.akas`, **525 MB** download: too heavy for now), and a few things that aren't on IMDb (Disneyland Resort videos, a podcast).
+
+Estimated with Wikidata + rules: ≈ 94% confident.
+
+## Netflix
+
+Not started. Wikidata has 32,845 items with a Netflix ID (P1874): the same id mapping will likely help there.

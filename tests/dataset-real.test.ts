@@ -1,7 +1,7 @@
 // @vitest-environment node
 // (happy-dom applies browser CORS rules, and datasets.imdbws.com sends no CORS
 // headers; the extension may fetch it only thanks to its host permission.)
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Window } from 'happy-dom';
 import { describe, expect, it } from 'vitest';
 import { primeAdapter } from '@/content/adapters/prime';
@@ -190,5 +190,103 @@ describe.skipIf(!enabled)('real IMDb dataset', () => {
     });
     console.log('CONFIDENT:\n  ' + confident.map(line).join('\n  '));
     console.log('UNCERTAIN:\n  ' + uncertain.map(line).join('\n  '));
+  });
+
+  /**
+   * Disney+ (2026-11-28): how well the titles in a recording of Disney+'s own
+   * data (tests/fixtures/disney/raw/disney-api.json, git-ignored: personal)
+   * match with the current matcher. Each title there has the same id as on
+   * the card, a localized title, a start year, and its type hidden in the
+   * base64 `infoBlock` ("urn:ds:cmp:eva:movie/…" or "…:series/…").
+   */
+  const DISNEY_API = 'tests/fixtures/disney/raw/disney-api.json';
+  it.skipIf(!existsSync(DISNEY_API))('measures how Disney+ titles match', async () => {
+    const lookup = (title: string): number[] => {
+      const key = normalizeTitle(title);
+      let lo = 0;
+      let hi = index.length - 1;
+      let at = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >>> 1;
+        if (index[mid]!.k <= key) {
+          at = mid;
+          lo = mid + 1;
+        } else hi = mid - 1;
+      }
+      return at < 0 ? [] : findInIndexChunk(index[at]!, key);
+    };
+    const lookups: MatchLookups = {
+      idsByTitle: async (key) => lookup(key),
+      titleById: async (id) => byId.get(id) ?? null,
+    };
+
+    type Item = { id: string; title: string; type: 'movie' | 'series'; year?: number };
+    const items = new Map<string, Item>();
+    const walk = (n: unknown, depth: number): void => {
+      if (!n || typeof n !== 'object' || depth > 40) return;
+      if (Array.isArray(n)) return n.forEach((x) => walk(x, depth + 1));
+      const o = n as {
+        id?: unknown;
+        infoBlock?: unknown;
+        visuals?: {
+          title?: unknown;
+          metastringParts?: { releaseYearRange?: { startYear?: unknown } };
+        };
+      };
+      if (
+        typeof o.id === 'string' &&
+        typeof o.infoBlock === 'string' &&
+        typeof o.visuals?.title === 'string'
+      ) {
+        const kind = /urn:ds:cmp:eva:([a-z_]+)\//.exec(
+          Buffer.from(o.infoBlock, 'base64').toString('latin1'),
+        )?.[1];
+        if (kind === 'movie' || kind === 'series') {
+          const year = Number(o.visuals.metastringParts?.releaseYearRange?.startYear);
+          items.set(o.id, {
+            id: o.id,
+            title: o.visuals.title,
+            type: kind,
+            ...(year > 1900 && { year }),
+          });
+        }
+      }
+      for (const v of Object.values(n)) walk(v, depth + 1);
+    };
+    const log = JSON.parse(readFileSync(DISNEY_API, 'utf8')) as { url: string; body: unknown }[];
+    for (const r of log) if (/explore\/v1\.\d+\/(set|search|page)/.test(r.url)) walk(r.body, 0);
+
+    const results = await Promise.all(
+      [...items.values()].map(async (item) => ({
+        item,
+        result: await matchTitle(
+          {
+            title: item.title,
+            altTitles: [],
+            type: item.type,
+            ...(item.year && { year: item.year }),
+          },
+          lookups,
+        ),
+      })),
+    );
+    const confident = results.filter((x) => x.result.confident);
+    const uncertain = results.filter((x) => x.result.entry && !x.result.confident);
+    const none = results.filter((x) => !x.result.entry);
+    const line = ({ item, result: r }: (typeof results)[number]) =>
+      `${item.title} (${item.type}, ${item.year ?? '?'})  →  ${
+        r.entry
+          ? `${r.entry.primaryTitle} (${r.entry.startYear || '?'}, ${idToTconst(r.entry.id)})`
+          : '—'
+      }  [${r.confidence.toFixed(2)} ${r.reason}]`;
+    console.table({
+      'Disney+ titles (movie + series)': results.length,
+      confident: confident.length,
+      'IMDb ? (uncertain)': uncertain.length,
+      'no match': none.length,
+    });
+    console.log('UNCERTAIN:\n  ' + uncertain.map(line).join('\n  '));
+    console.log('NO MATCH:\n  ' + none.map(line).join('\n  '));
+    console.log('CONFIDENT (check by eye):\n  ' + confident.map(line).join('\n  '));
   });
 });

@@ -848,7 +848,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [x] Prime watch-history page import (preview, idempotent): panel on `/settings/watch-history` (`src/content/history-import.ts`, reader `src/content/adapters/prime-history.ts`). Page data + a small in-page `fetch` hook for older history (`prime-history-hook.js`); "Load full history" scrolls the page. Films → Watched; series → Watching, or Watched for the ones ticked as finished in the review list (pre-ticked when IMDb says the series ended AND the history covers every season, ≥80% of its episodes: needs the episodes file, `DATASET_FORMAT` 2, tracking mode only); only confident matches; `IMDb ?` / not found are listed and skipped. *Built against the structure described by a public-domain exporter; live check + real fixture still to do*
 - [x] Manual match correction: hover card → "Yes, that's it" / "Fix match…" (paste IMDb link, preview, save) / "Not on IMDb"; applies to every tile with the same title, the history import too; undo in the card or the dashboard list. User DB version 2 (`matches`), with an upgrade test
 - [ ] JSON export/import with validation + pre-import backup — **deferred** until the user-data schema has settled (plan in §7.2, "Backup plan")
-- [ ] Wikidata bulk ID mapping (verify Prime/Disney+ property numbers; Netflix = P1874)
+- [ ] Wikidata bulk ID mapping — **checked 2026-11-28 (§15.2 "Wikidata coverage"): not for Prime** (≈1% of Prime tiles known); worth it for **Netflix** (32,845 ids) and probably **Disney+** (≈5,500 ids). Build with those adapters
 - [x] Auto *Watching* from Prime "Continue watching" progress bars (any progress > 0 on a confident match; reported once per title per page, `status:auto`). Automatic sources only move a status forward (none → Watching → Watched) and never touch a manual status or Not interested (`setStatus`)
 
 **V1.2 / V1.3 — Disney+, Netflix (weeks 4–5)**
@@ -937,6 +937,18 @@ Checked on 2026-11-22 against the providers' own pages where possible (marked *u
 | **Letterboxd** | — | API **by request only**, effectively closed | — | — | No Letterboxd scores. User's own data export can still be *imported* (see 15.2) |
 
 ### 15.2 Matching and watched-history sources
+
+**Wikidata coverage (measured 2026-11-28, SPARQL on query.wikidata.org):**
+
+| Service | Wikidata property | Items (with an IMDb id) | Matches our ids? |
+|---|---|---|---|
+| Prime Video | P14440 "Prime Video ID" (`0P00…`, the `/detail/` id on tiles) | 233 | **3 of 379** ids from the saved Prime pages (<1%) |
+| Prime Video | P14462 "Prime Video GTI" (`amzn1.dv.gti.…`, in Prime's page data and watch history) | 3,638 | **3 of 303** GTIs from the saved pages (1%) |
+| Prime Video | P8055 "Amazon Prime Video ID" (US ASIN `B0…`) | 1,244 | not the ids primevideo.com uses |
+| Disney+ | P7595 movie ID / P7596 series ID (old ids, `2La1zS2K9fXw`) / P13902 browse ID (`entity-<uuid>`, current URLs) | 1,963 / 737 / 2,843 | to check against saved Disney+ pages |
+| Netflix | P1874 "Netflix ID" | 32,845 (all items) | likely good; check with the Netflix adapter |
+
+Conclusion: no Wikidata mapping for Prime (the title matcher + user fixes stay the way); build it with the Disney+ / Netflix adapters if their saved pages confirm the coverage.
 
 | Source | Use | Notes |
 |---|---|---|
