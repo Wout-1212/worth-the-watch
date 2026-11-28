@@ -1,6 +1,6 @@
 {
   "name": "worth-the-watch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "IMDb ratings and watched status on Netflix, Prime Video and Disney+ tiles. Free, local-first, no account.",
   "license": "MIT",
@@ -23,6 +23,7 @@
     "test:watch": "vitest",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "fixture:clean": "node scripts/clean-fixture.mjs",
+    "icons": "node scripts/make-icons.mjs",
     "postinstall": "wxt prepare"
   },
   "dependencies": {

@@ -35,6 +35,8 @@ interface ProtocolMap {
   'match:clear'(key: string): void;
   'dataset:start'(): void;
   'dataset:cancel'(): void;
+  /** The IMDb data was deleted from a page: update the toolbar icon. */
+  'dataset:changed'(): void;
   /** `episodes`: also read IMDb's episodes file ("ratings + tracking" mode). */
   'offscreen:build'(options: { episodes: boolean }): void;
   'offscreen:cancel'(): void;

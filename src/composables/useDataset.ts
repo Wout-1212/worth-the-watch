@@ -47,6 +47,7 @@ export function useDataset() {
     remove: async () => {
       await deleteDataset();
       await refreshInfo();
+      await sendMessage('dataset:changed').catch(() => {});
     },
   };
 }

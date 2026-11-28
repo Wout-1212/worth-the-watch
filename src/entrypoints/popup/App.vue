@@ -39,6 +39,11 @@ const datasetLine = computed(() => {
 function openDashboard(): void {
   void browser.runtime.openOptionsPage();
 }
+
+/** No IMDb data yet: the welcome page walks through the first download. */
+function openSetup(): void {
+  void browser.tabs.create({ url: browser.runtime.getURL('/welcome.html') });
+}
 </script>
 
 <template>
@@ -50,7 +55,14 @@ function openDashboard(): void {
     <p v-if="counts && settings.mode === 'ratingsAndTracking'">
       {{ i18n.t('popupWatchedCount', [String(counts.watched), String(counts.watching)]) }}
     </p>
-    <button type="button" @click="openDashboard">{{ i18n.t('popupOpenDashboard') }}</button>
+    <p class="actions">
+      <button v-if="!info && !building" type="button" @click="openSetup">
+        {{ i18n.t('popupSetUp') }}
+      </button>
+      <button type="button" :class="{ secondary: !info && !building }" @click="openDashboard">
+        {{ i18n.t('popupOpenDashboard') }}
+      </button>
+    </p>
     <p class="build">{{ build }}</p>
   </main>
 </template>
@@ -79,5 +91,16 @@ h1 {
 
 .warning {
   color: #dc2626;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.secondary {
+  background: transparent;
+  color: var(--wtw-text);
+  border: 1px solid var(--wtw-border);
 }
 </style>

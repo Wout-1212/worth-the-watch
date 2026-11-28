@@ -75,3 +75,30 @@ export function overallProgress(progress: BuildProgress): number {
   }
   return 0;
 }
+
+export type PhaseMessage =
+  | 'datasetPhaseRatings'
+  | 'datasetPhaseTitles'
+  | 'datasetPhaseEpisodes'
+  | 'datasetPhaseIndexing'
+  | 'datasetPhaseWriting';
+
+const PHASE_MESSAGE: Record<BuildPhase, PhaseMessage> = {
+  ratings: 'datasetPhaseRatings',
+  titles: 'datasetPhaseTitles',
+  episodes: 'datasetPhaseEpisodes',
+  indexing: 'datasetPhaseIndexing',
+  writing: 'datasetPhaseWriting',
+};
+
+const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(0);
+
+/** "Downloading titles… 120 / 230 MB", for the dashboard and the welcome page. */
+export function phaseText(progress: BuildProgress, t: (key: PhaseMessage) => string): string {
+  const label = t(PHASE_MESSAGE[progress.phase]);
+  const download =
+    progress.phase === 'ratings' || progress.phase === 'titles' || progress.phase === 'episodes';
+  return download && progress.total
+    ? `${label} ${mb(progress.done)} / ${mb(progress.total)} MB`
+    : label;
+}

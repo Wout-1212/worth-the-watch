@@ -109,6 +109,9 @@ const profileRows = () =>
     <MatchFixesCard />
 
     <footer class="credits">
+      <p>
+        <a href="/welcome.html">{{ i18n.t('dashboardSetupGuide') }}</a>
+      </p>
       <p>{{ i18n.t('creditImdb') }}</p>
       <p>{{ build }}</p>
     </footer>

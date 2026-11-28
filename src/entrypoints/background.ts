@@ -13,9 +13,12 @@ import {
   REFRESH_SOON_ALARM,
   scheduleSoonCheck,
 } from '@/background/dataset-refresh';
+import { updateActionBadge } from '@/background/action-badge';
+import { onInstall } from '@/background/install';
 import { lookupTiles, previewTitle } from '@/background/lookup';
 import { clearMatchFix, saveMatchFix } from '@/background/match-fixes';
 import { applyAutoStatuses, getTileStatuses, setTileStatus } from '@/background/watched';
+import { datasetStatus } from '@/shared/dataset-status';
 import { onMessage } from '@/shared/messaging';
 
 // MV3 service worker. It is started on demand and stopped when idle, so it
@@ -40,8 +43,8 @@ export default defineBackground(() => {
   });
 
   browser.runtime.onInstalled.addListener(({ reason }) => {
-    // First install: open the dashboard so the IMDb data can be downloaded.
-    if (reason === 'install') void browser.runtime.openOptionsPage();
+    // First install: the welcome page (mode choice, IMDb data download).
+    void onInstall(reason);
     void ensureRefreshAlarm();
   });
   browser.runtime.onStartup.addListener(() => {
@@ -49,6 +52,10 @@ export default defineBackground(() => {
     void scheduleSoonCheck();
   });
 
-  void recoverInterruptedBuild();
+  // The toolbar icon follows the build ("!" until the first download, then "37%" while building).
+  datasetStatus.watch(() => void updateActionBadge());
+  onMessage('dataset:changed', () => updateActionBadge());
+
+  void recoverInterruptedBuild().then(() => updateActionBadge());
   void ensureRefreshAlarm();
 });

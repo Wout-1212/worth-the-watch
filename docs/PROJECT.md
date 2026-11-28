@@ -95,7 +95,7 @@ Built **for myself first**; if it proves good, shared with friends, possibly pub
 | Stage | How it's installed | What it needs |
 |---|---|---|
 | Me | Load unpacked in Opera GX | — |
-| Friends | ZIP from GitHub Releases, load unpacked | First-run onboarding (dataset build with progress), no personal hard-coding, short install guide |
+| Friends | ZIP (`pnpm zip`), load unpacked (**since 0.2.0**, 2026-11-28; `INSTALL.md`) | First-run onboarding ✔, install guide ✔, stable id ✔. No automatic updates: a new ZIP per version |
 | Public | Chrome Web Store (one-time fee; Opera GX installs from it too) | `PRIVACY.md`, store listing, screenshots, name check, stays free (data terms, §15.3) |
 
 Build every V1 feature as if friends will use it: settings instead of hard-coded values, clear empty/error states.
@@ -818,15 +818,15 @@ Don't wait for all three services. Get the Netflix version working as early as p
 ### Checklists
 
 **V0 — Setup (½–1 day)**
-- [ ] Create GitHub repo
+- [x] Create GitHub repo (`origin` = github.com/Wout-1212/worth-the-watch)
 - [x] License: MIT (`LICENSE` added)
 - [x] Try WXT and plain Vite briefly, decide → WXT (§9.1)
 - [x] Spike: Opera GX supports `offscreen` + worker — **pass** (2026-11-22, Opera GX 139 / Chromium 155, `prototype/offscreen-spike`): offscreen doc, worker, streaming fetch + gunzip, IndexedDB all work. But 1.7M one-record-per-row writes took **131 s** (parse < 1 s). Write benchmark → **sorted-chunk layout** (§7.4)
 - [x] Scaffold WXT + TS + Vue (popup, options), i18n (en; Dutch dropped 2026-11-28) — onboarding page comes with the dataset build
-- [ ] Load unpacked in Opera GX: `opera://extensions` → Developer mode → Load unpacked `.output/chrome-mv3-dev`
+- [x] Load unpacked in Opera GX: `opera://extensions` → Developer mode → Load unpacked `.output/chrome-mv3-dev`
 - [x] ESLint, Prettier, Vitest, basic CI (`.github/workflows/ci.yml`)
-- [ ] Verify IMDb dataset terms
-- [ ] Sketch badge, popup and dashboard
+- [x] Verify IMDb dataset terms (2026-11-28, see §15.3 "IMDb terms as read"): personal, non-commercial use; local copies allowed; attribution required; IMDb may withdraw permission any time; don't suggest the product is IMDb's
+- [x] ~~Sketch badge, popup and dashboard~~ → replaced by building and testing them directly on Prime
 
 **V1.0 — Prime Video ratings + watched (week 1–2)**
 - [x] Fixture cleaner (`pnpm fixture:clean`) + cleaned Prime home page; *still to save: category, search, detail page*
@@ -840,7 +840,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [x] Manual statuses (Watching / Watched / Not interested): icon in the badge (▶ ✓ ✕), Watched + Not interested tiles dimmed (`dimWatched` setting); click the active status again to clear it; changes show in every open tab
 - [x] Minimal settings: min votes, dim watched on/off, mode (ratings only / ratings + tracking): all three in the dashboard and applied live in open tabs
 - [x] ~~Viewer profiles (create, switch in popup)~~ → "your streaming profile" guard (2026-11-28, §5): Prime profile detected by name, remembered as yours on first sight (dashboard: Forget; history page: "This is my profile"); progress bars and history import only on it; panel shows the profile; automatic statuses tagged with it
-- [ ] First-run onboarding (mode choice, dataset build progress)
+- [x] First-run onboarding (2026-11-28): welcome page on install (`src/entrypoints/welcome/`): what it does + what's stored where, mode choice, IMDb data download with progress, "All set" with tips; "!" / percentage on the toolbar icon until the data is there; "Set up" in the popup, "Setup guide" in the dashboard
 - [x] i18n set up: English only for now (2026-11-28), no hard-coded UI strings
 - [ ] **Use it for a week**, note issues
 
@@ -853,7 +853,14 @@ Don't wait for all three services. Get the Netflix version working as early as p
 
 **V1.2 / V1.3 — Disney+, Netflix (weeks 4–5)**
 - [ ] Disney+ adapter (shadow DOM traversal or main-world fetch hook) + fixtures/tests
-- [ ] Netflix adapter (`data-uia` + `aria-label`) + Netflix CSV import
+- [ ] Netflix adapter (`data-uia` + `aria-label`) + Netflix CSV import — re-add `src/entrypoints/netflix.content.ts` then (removed 2026-11-28 so the install prompt doesn't ask for Netflix access while the adapter finds nothing; the adapter stub and its test stay)
+
+**Friend build (0.2.0, 2026-11-28)**
+- [x] Production ZIP (`pnpm zip`), installed unpacked; `INSTALL.md` (per browser, updating, limits), `PRIVACY.md`
+- [x] Placeholder icon (`scripts/make-icons.mjs`: dark square, yellow star; deliberately not IMDb's yellow logo)
+- [x] Stable extension id in production builds (`key` from `scripts/make-key.mjs`; private key git-ignored in `keys/`, keep a backup): friends who unzip a new version into another folder keep their data. Dev builds keep their own id
+- [x] `minimum_chrome_version: 109` (offscreen + WORKERS); Netflix content script off until its adapter exists
+- [ ] Next step for updates without sending ZIPs: a store. Chrome Web Store (one-time fee, can be an unlisted link; Opera GX installs from it too), Edge Add-ons (free), Opera add-ons
 
 **Publishing (when V1.3 is stable)**
 - [ ] Ship the maintainer's match fixes with the extension (shared match fixes, step 1 in the Later table)
@@ -951,6 +958,16 @@ Checked on 2026-11-22 against the providers' own pages where possible (marked *u
 5. **Credits page** in the dashboard with the required IMDb, TMDB, Trakt/Simkl and JustWatch attribution texts.
 6. **Watched history across services is uneven:** Netflix has a CSV, Prime only a page, Disney+ nothing. Manual marking must stay first-class.
 7. **Cross-device sync:** `chrome.storage.sync` is capped at ~100 KB and goes through the browser vendor's account; for V1, JSON export/import is the sync story.
+
+### IMDb terms as read (2026-11-28)
+
+From the datasets page and IMDb's help article "Can I use IMDb data in my software?" (links in §15.4):
+- "Subsets of IMDb data are available for access to customers for **personal and non-commercial use**. You can hold **local copies** of this data." The data is refreshed daily.
+- The data "must not be altered/republished/resold/repurposed to create any kind of online/offline database of movie information (except for individual personal use)". Worth The Watch: each user's own browser downloads it from IMDb for that user's own use; nothing is redistributed or hosted.
+- Attribution is required: "Information courtesy of IMDb (https://www.imdb.com). Used with permission." Shown in the dashboard, on the welcome page and in PRIVACY.md.
+- "IMDb reserves the right to withdraw permission to use the data at any time."
+- IMDb's trademarks may not be used in a way "likely to cause confusion": the name and icon must not suggest the extension is IMDb's (hence the dark icon, not IMDb's yellow logo).
+- Nothing on these pages mentions extensions specifically. Commercial use needs a license (developer.imdb.com): the extension stays free.
 
 ### 15.4 References
 

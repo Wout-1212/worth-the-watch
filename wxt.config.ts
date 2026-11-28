@@ -1,4 +1,5 @@
 import { defineConfig } from 'wxt';
+import { manifestFor } from './manifest.config';
 
 /**
  * When this build (or `pnpm dev` session) started, shown in the console, popup
@@ -33,35 +34,6 @@ export default defineConfig({
     define: { __WTW_BUILD__: JSON.stringify(BUILD_STAMP) },
   }),
 
-  manifest: {
-    name: '__MSG_extName__',
-    description: '__MSG_extDescription__',
-    default_locale: 'en',
-    // Minimal permissions (docs/PROJECT.md §4). Content-script matches give
-    // access to the streaming sites; more permissions are added only when a
-    // feature needs them.
-    permissions: [
-      'storage',
-      // Hidden page that runs the dataset-build worker.
-      'offscreen',
-      // The IMDb dataset (~100 MB in IndexedDB) may exceed the default quota.
-      'unlimitedStorage',
-      // The weekly automatic IMDb data update (no install warning).
-      'alarms',
-    ],
-    // The only host contacted: IMDb's dataset files. Required, because the
-    // host sends no CORS headers (docs/PROJECT.md §7.4).
-    host_permissions: ['https://datasets.imdbws.com/*'],
-    // The watch-history hook runs inside the Prime page, so the page must be
-    // allowed to load it (src/entrypoints/prime-history-hook.ts).
-    web_accessible_resources: [
-      {
-        resources: ['prime-history-hook.js'],
-        matches: ['https://www.primevideo.com/*'],
-      },
-    ],
-    action: {
-      default_title: '__MSG_extName__',
-    },
-  },
+  // Our part of manifest.json (permissions, the production key, …): manifest.config.ts.
+  manifest: (env) => manifestFor(env),
 });

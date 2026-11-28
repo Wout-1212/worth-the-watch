@@ -45,7 +45,8 @@ Chrome: same steps via `chrome://extensions`. WXT doesn't auto-launch a browser 
 |---|---|
 | `pnpm dev` | Dev build with reload |
 | `pnpm build` | Production build in `.output/chrome-mv3` |
-| `pnpm zip` | ZIP for a release / store upload |
+| `pnpm zip` | ZIP for friends / a store upload (production build) |
+| `pnpm icons` | Redraw the placeholder icons in `public/icon/` |
 | `pnpm typecheck` | `vue-tsc` type check |
 | `pnpm lint` | ESLint |
 | `pnpm format` / `format:check` | Prettier |
@@ -70,9 +71,15 @@ worth-the-watch/
 └─ .github/workflows/ci.yml # type check, lint, format, test, build
 ```
 
+## Giving it to friends
+
+`pnpm zip` makes `.output/worth-the-watch-<version>-chrome.zip` (a production build: it works without `pnpm dev`). Send that ZIP together with [INSTALL.md](INSTALL.md): they load it unpacked in Chrome, Opera, Edge, Brave or Vivaldi. On install a welcome page walks them through the setup.
+
+Production builds have a fixed extension id (`keys/extension-public-key.txt`, from `scripts/make-key.mjs`), so a new version unzipped into another folder keeps its data. Keep a backup of the private key `keys/extension.pem` (git-ignored): it's needed to keep the same id in a web store later.
+
 ## Privacy
 
-No account, no analytics, no backend. What leaves the browser will be listed precisely in `PRIVACY.md` (V1: only the IMDb dataset download).
+No account, no analytics, no backend. What is stored and what leaves the browser: [PRIVACY.md](PRIVACY.md).
 
 ## Credits
 

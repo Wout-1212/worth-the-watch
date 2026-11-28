@@ -4,7 +4,7 @@ import { i18n } from '#i18n';
 import { refreshPlan } from '@/background/refresh-plan';
 import { useDataset } from '@/composables/useDataset';
 import { useSettings } from '@/composables/useSettings';
-import { datasetRefresh, type RefreshHistory } from '@/shared/dataset-status';
+import { datasetRefresh, phaseText, type RefreshHistory } from '@/shared/dataset-status';
 import { UI_LOCALE } from '@/shared/locale';
 import { relativeTime } from '@/shared/relative-time';
 import type { RefreshInterval } from '@/shared/settings';
@@ -55,30 +55,9 @@ function onRefreshChange(event: Event): void {
 /** Rough download per update, for the choice. */
 const downloadMb = computed(() => (settings.value.mode === 'ratingsAndTracking' ? 300 : 240));
 
-const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(0);
-
-const phaseLabel = computed(() => {
-  if (status.value.state !== 'building') return '';
-  const { phase, done, total } = status.value.progress;
-  switch (phase) {
-    case 'ratings':
-    case 'titles':
-    case 'episodes': {
-      const label =
-        phase === 'ratings'
-          ? i18n.t('datasetPhaseRatings')
-          : phase === 'titles'
-            ? i18n.t('datasetPhaseTitles')
-            : i18n.t('datasetPhaseEpisodes');
-      return total ? `${label} ${mb(done)} / ${mb(total)} MB` : label;
-    }
-    case 'indexing':
-      return i18n.t('datasetPhaseIndexing');
-    case 'writing':
-      return i18n.t('datasetPhaseWriting');
-  }
-  return '';
-});
+const phaseLabel = computed(() =>
+  status.value.state === 'building' ? phaseText(status.value.progress, (key) => i18n.t(key)) : '',
+);
 
 const summary = computed(() => {
   if (!info.value) return '';
