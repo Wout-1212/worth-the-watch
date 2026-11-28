@@ -11,7 +11,7 @@ import {
   findInIndexChunk,
   type IndexChunk,
 } from '@/dataset/chunks';
-import { collectRatings, collectTitles } from '@/dataset/collect';
+import { collectEpisodes, collectRatings, collectTitles } from '@/dataset/collect';
 import { IMDB_DATASET_HOST, IMDB_FILES, idToTconst } from '@/dataset/imdb-files';
 import { matchTitle, type MatchLookups } from '@/matching/match';
 import { gunzipToText, lineBatches } from '@/dataset/lines';
@@ -80,6 +80,35 @@ describe.skipIf(!enabled)('real IMDb dataset', () => {
 
     index = indexChunks;
     for (const t of titles) byId.set(t.id, t);
+  });
+
+  it('collects episodes per season for the kept series', { timeout: 15 * 60_000 }, async () => {
+    const seriesIds = new Set(
+      [...byId.values()].filter((t) => kindOf(t.typeCode) === 'series').map((t) => t.id),
+    );
+    const t0 = performance.now();
+    const { seasons, stats } = await collectEpisodes(
+      await download(IMDB_FILES.episodes),
+      seriesIds,
+    );
+    const t1 = performance.now();
+
+    const show = (id: number) => {
+      const t = byId.get(id);
+      return `${t?.primaryTitle} (${t?.startYear}–${t?.endYear || ''}): ${seasons.get(id)?.join(',')}`;
+    };
+    console.table({
+      'episodes: lines read': stats.linesRead,
+      'series with season data': `${stats.kept} of ${seriesIds.size}`,
+      'time: episodes (download + parse)': `${((t1 - t0) / 1000).toFixed(1)} s`,
+      'Breaking Bad': show(903747),
+      Reacher: show(9248972),
+      Fleabag: show(5687612),
+    });
+
+    expect(seasons.get(903747)).toEqual([7, 13, 13, 13, 16]);
+    expect(byId.get(903747)?.endYear).toBe(2013);
+    expect(byId.get(9248972)?.endYear).toBe(0); // Reacher: still running
   });
 
   it('measures how many saved Prime tiles find an IMDb candidate', async () => {

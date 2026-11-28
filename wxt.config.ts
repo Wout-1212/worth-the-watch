@@ -4,7 +4,7 @@ import { defineConfig } from 'wxt';
  * When this build (or `pnpm dev` session) started, shown in the console, popup
  * and dashboard, so it's easy to see whether the browser runs the newest code.
  */
-const BUILD_STAMP = new Date().toLocaleString('nl-BE', {
+const BUILD_STAMP = new Date().toLocaleString('en-GB', {
   day: '2-digit',
   month: '2-digit',
   hour: '2-digit',
@@ -50,6 +50,14 @@ export default defineConfig({
     // The only host contacted: IMDb's dataset files. Required, because the
     // host sends no CORS headers (docs/PROJECT.md §7.4).
     host_permissions: ['https://datasets.imdbws.com/*'],
+    // The watch-history hook runs inside the Prime page, so the page must be
+    // allowed to load it (src/entrypoints/prime-history-hook.ts).
+    web_accessible_resources: [
+      {
+        resources: ['prime-history-hook.js'],
+        matches: ['https://www.primevideo.com/*'],
+      },
+    ],
     action: {
       default_title: '__MSG_extName__',
     },

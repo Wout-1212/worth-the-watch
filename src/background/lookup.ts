@@ -55,6 +55,8 @@ function toMatched(entry: TitleEntry): MatchedTitle {
     kind: kindOf(entry.typeCode),
     runtime: entry.runtime,
     genres: maskToGenres(entry.genreMask),
+    endYear: entry.endYear,
+    seasons: entry.seasons ?? [],
   };
 }
 

@@ -25,7 +25,7 @@ function stop(): void {
 
 const send = (command: WorkerCommand) => worker?.postMessage(command);
 
-onMessage('offscreen:build', () => {
+onMessage('offscreen:build', ({ data }) => {
   if (worker) return; // already building
   // Built from src/entrypoints/dataset-worker.ts; same origin as this page in dev and prod.
   worker = new Worker(browser.runtime.getURL('/dataset-worker.js'));
@@ -37,7 +37,7 @@ onMessage('offscreen:build', () => {
     forward({ type: 'error', message: e.message || 'The build worker crashed' });
     stop();
   };
-  send({ type: 'start' });
+  send({ type: 'start', episodes: data.episodes });
 });
 
 onMessage('offscreen:cancel', () => {

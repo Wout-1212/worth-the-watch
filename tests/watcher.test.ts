@@ -65,6 +65,30 @@ describe('startWatcher', () => {
     expect(rendered).toEqual(['Reacher']);
   });
 
+  it('does not rescan for its own badges, dim overlays or hover card', async () => {
+    const doc = new DOMParser().parseFromString('<main></main>', 'text/html');
+    const findTiles = vi.spyOn(primeAdapter, 'findTiles');
+    watcher = startWatcher({
+      adapter: primeAdapter,
+      root: doc,
+      lookup: async (qs) => qs.map(answer),
+      render: () => {},
+      lazy: false,
+      scanMs: 5,
+    });
+    const scans = findTiles.mock.calls.length;
+
+    for (const cls of ['wtw-badge-host', 'wtw-dim', 'wtw-card-host']) {
+      const el = doc.createElement('div');
+      el.className = cls;
+      doc.querySelector('main')!.append(el);
+    }
+    await settle();
+
+    expect(findTiles.mock.calls.length).toBe(scans);
+    findTiles.mockRestore();
+  });
+
   it('keeps working after a failed lookup and stops cleanly', async () => {
     const doc = loadFixture('detail-movie-page');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

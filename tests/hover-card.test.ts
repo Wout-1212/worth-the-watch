@@ -1,0 +1,245 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  hoverCardView,
+  startHoverCard,
+  type CardContext,
+  type CardOptions,
+  type HoverCard,
+} from '@/content/hover-card';
+import { badgeView, renderBadge, type BadgeOptions } from '@/content/badge';
+import type { StatusChange, TileLookup, WatchStatus } from '@/shared/lookup-types';
+
+const t = (key: string, subs: string[] = []) => `${key}(${subs.join(',')})`;
+const options: CardOptions = { locale: 'en', tracking: true, t };
+
+const match = {
+  tconst: 'tt0816692',
+  rating: 8.7,
+  votes: 2_637_300,
+  title: 'Interstellar',
+  year: 2014,
+  kind: 'movie' as const,
+  runtime: 169,
+  genres: ['Adventure', 'Drama', 'Sci-Fi'],
+  endYear: 0,
+  seasons: [],
+};
+
+const rated: TileLookup = {
+  key: 'k',
+  state: 'rated',
+  match,
+  confidence: 0.95,
+  reason: '',
+  candidates: 1,
+};
+const uncertain = { ...rated, state: 'uncertain', confidence: 0.5 } as TileLookup;
+const weak = { ...rated, state: 'uncertain', confidence: 0.1 } as TileLookup;
+
+describe('hoverCardView', () => {
+  it('shows what was matched, the rating, a link to IMDb and status buttons', () => {
+    const view = hoverCardView(rated, 'watched', options)!;
+    expect(view.heading).toBe('Interstellar (2014)');
+    expect(view.details).toEqual(['cardMovie()', 'cardRuntime(169)', 'Adventure · Drama · Sci-Fi']);
+    expect(view.rating).toBe('cardRating(8.7,2,637,300)');
+    expect(view.link.href).toBe('https://www.imdb.com/title/tt0816692/');
+    expect(view.statuses?.map((s) => [s.status, s.active])).toEqual([
+      ['watching', false],
+      ['watched', true],
+      ['not_interested', false],
+    ]);
+  });
+
+  it('leaves out unknown runtime and genres', () => {
+    const bare = { ...rated, match: { ...match, runtime: 0, genres: [] } } as TileLookup;
+    expect(hoverCardView(bare, undefined, options)!.details).toEqual(['cardMovie()']);
+  });
+
+  it('labels an uncertain match as a guess, searches IMDb and offers no statuses', () => {
+    const view = hoverCardView(uncertain, undefined, options, 'Site Title')!;
+    expect(view.heading).toBe('cardBestGuess(Interstellar (2014))');
+    expect(view.link.href).toBe('https://www.imdb.com/find/?q=Site%20Title&s=tt');
+    expect(view.statuses).toBeNull();
+  });
+
+  it('hides a weak guess completely', () => {
+    const view = hoverCardView(weak, undefined, options)!;
+    expect(view).toMatchObject({ heading: 'cardNoReliableMatch()', details: [], rating: '' });
+    expect(view.statuses).toBeNull();
+  });
+
+  it('has no status buttons in ratings-only mode', () => {
+    expect(hoverCardView(rated, undefined, { ...options, tracking: false })!.statuses).toBeNull();
+  });
+
+  it('has nothing to show without a match', () => {
+    expect(hoverCardView({ key: 'k', state: 'none' }, undefined, options)).toBeNull();
+  });
+});
+
+describe('startHoverCard', () => {
+  const badgeOptions: BadgeOptions = {
+    minVotes: 100,
+    locale: 'en',
+    tracking: true,
+    dimWatched: true,
+    t,
+  };
+  let card: HoverCard | undefined;
+  let statuses: Map<string, WatchStatus>;
+  let setStatus: ReturnType<typeof vi.fn<(c: StatusChange) => Promise<void>>>;
+  let contexts: WeakMap<HTMLElement, CardContext>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    statuses = new Map();
+    contexts = new WeakMap();
+    setStatus = vi.fn(async (c: StatusChange) => {
+      if (c.status) statuses.set(c.tconst, c.status);
+      else statuses.delete(c.tconst);
+    });
+    card = startHoverCard({
+      doc: document,
+      contextOf: (h) => contexts.get(h),
+      options: () => options,
+      statusOf: (tc) => statuses.get(tc),
+      setStatus,
+    });
+  });
+
+  afterEach(() => {
+    card?.stop();
+    document.body.replaceChildren();
+    vi.useRealTimers();
+  });
+
+  const badge = (result: TileLookup = rated) => {
+    const anchor = document.createElement('div');
+    document.body.append(anchor);
+    const host = renderBadge(anchor, badgeView(result, badgeOptions))!;
+    contexts.set(host, { result, siteTitle: 'Interstellar', service: 'prime', serviceId: 'p1' });
+    return host;
+  };
+  // The card lives inside a badge's shadow root (or on the body as a fallback).
+  const cardHost = () =>
+    document.querySelector<HTMLElement>('.wtw-card-host') ??
+    [...document.querySelectorAll('.wtw-badge-host')]
+      .map((b) => b.shadowRoot!.querySelector<HTMLElement>('.wtw-card-host'))
+      .find(Boolean) ??
+    null;
+  const isOpen = () => cardHost()?.style.getPropertyValue('display') === 'block';
+  const hover = (el: HTMLElement) =>
+    el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+  const leave = (el: HTMLElement) =>
+    el.dispatchEvent(
+      new PointerEvent('pointerout', { bubbles: true, relatedTarget: document.body }),
+    );
+  const button = (status: WatchStatus) =>
+    cardHost()!.shadowRoot!.querySelector<HTMLElement>(`button[data-status="${status}"]`)!;
+
+  it('opens after the hover delay and closes after leaving', () => {
+    const host = badge();
+    hover(host);
+    vi.advanceTimersByTime(200);
+    expect(isOpen()).toBe(false);
+    vi.advanceTimersByTime(150);
+    expect(isOpen()).toBe(true);
+
+    leave(host);
+    vi.advanceTimersByTime(250);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('does not open when the pointer only passes over the badge', () => {
+    const host = badge();
+    hover(host);
+    vi.advanceTimersByTime(100);
+    leave(host);
+    vi.advanceTimersByTime(500);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('stays open while the pointer is on the card', () => {
+    const host = badge();
+    hover(host);
+    vi.advanceTimersByTime(300);
+    leave(host);
+    cardHost()!.dispatchEvent(new PointerEvent('pointerenter'));
+    vi.advanceTimersByTime(500);
+    expect(isOpen()).toBe(true);
+  });
+
+  it('sets a status, and clears it on a second click', async () => {
+    const host = badge();
+    hover(host);
+    vi.advanceTimersByTime(300);
+
+    button('watched').click();
+    expect(setStatus).toHaveBeenLastCalledWith({
+      tconst: 'tt0816692',
+      status: 'watched',
+      service: 'prime',
+      serviceId: 'p1',
+    });
+    await vi.runOnlyPendingTimersAsync();
+    card!.refresh();
+    expect(button('watched').getAttribute('aria-pressed')).toBe('true');
+
+    button('watched').click();
+    expect(setStatus).toHaveBeenLastCalledWith(expect.objectContaining({ status: null }));
+  });
+
+  it('keeps clicks from reaching the site', () => {
+    const siteClick = vi.fn();
+    document.addEventListener('click', siteClick);
+    const host = badge();
+    hover(host);
+    vi.advanceTimersByTime(300);
+    button('watching').click();
+    expect(siteClick).not.toHaveBeenCalled();
+    document.removeEventListener('click', siteClick);
+  });
+
+  it('shows no status buttons for an uncertain match', () => {
+    const host = badge(uncertain);
+    hover(host);
+    vi.advanceTimersByTime(300);
+    expect(isOpen()).toBe(true);
+    expect(cardHost()!.shadowRoot!.querySelector('button')).toBeNull();
+  });
+
+  it('opens inside the badge, so the site still sees the pointer on its tile', () => {
+    const host = badge();
+    hover(host);
+    vi.advanceTimersByTime(300);
+    expect(cardHost()!.getRootNode()).toBe(host.shadowRoot);
+  });
+
+  it('does not open IMDb when a status button inside the badge is clicked', () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const host = badge();
+    hover(host);
+    vi.advanceTimersByTime(300);
+    button('watched').click();
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  it('closes when its badge disappears (the site closed its preview)', () => {
+    const host = badge();
+    hover(host);
+    vi.advanceTimersByTime(300);
+    expect(isOpen()).toBe(true);
+    host.remove();
+    vi.advanceTimersByTime(50);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('closes on Escape', () => {
+    const host = badge();
+    hover(host);
+    vi.advanceTimersByTime(300);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(isOpen()).toBe(false);
+  });
+});

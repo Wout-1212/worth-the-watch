@@ -12,6 +12,8 @@ export const IMDB_FILES = {
   ratings: 'title.ratings.tsv.gz',
   /** tconst, titleType, primaryTitle, originalTitle, isAdult, startYear, endYear, runtimeMinutes, genres (~200 MB). */
   basics: 'title.basics.tsv.gz',
+  /** tconst, parentTconst, seasonNumber, episodeNumber (~56 MB). Only in "ratings + tracking" mode. */
+  episodes: 'title.episode.tsv.gz',
 } as const;
 
 const MISSING = '\\N';
@@ -41,6 +43,21 @@ export function parseRatingLine(line: string): RatingRow | null {
   if (!Number.isFinite(id) || !Number.isFinite(rating10) || !Number.isInteger(numVotes))
     return null;
   return { id, rating10, votes: numVotes };
+}
+
+export interface EpisodeRow {
+  /** The series' id. */
+  parentId: number;
+  season: number | null;
+}
+
+/** Only the columns we need: which series, which season. */
+export function parseEpisodeLine(line: string): EpisodeRow | null {
+  const cols = line.split('\t');
+  if (cols.length < 3) return null;
+  const parentId = tconstToId(cols[1]!);
+  if (!Number.isFinite(parentId)) return null;
+  return { parentId, season: optionalInt(cols[2]) };
 }
 
 export interface BasicsRow {

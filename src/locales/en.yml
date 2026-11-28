@@ -19,7 +19,7 @@ settingsDimWatched: Dim watched tiles
 settingsSaved: Saved
 
 datasetHeading: IMDb data
-datasetNone: No IMDb data yet. The extension downloads IMDb's public dataset (about 210 MB) once and keeps it in your browser; nothing about your browsing is sent anywhere.
+datasetNone: No IMDb data yet. The extension downloads IMDb's public dataset (about 300 MB, or 240 MB in ratings-only mode) once and keeps it in your browser; nothing about your browsing is sent anywhere.
 datasetBuild: Download and build
 datasetUpdate: Update now
 datasetCancel: Cancel
@@ -28,6 +28,7 @@ datasetDeleteConfirm: Delete the IMDb data? Your watched history is not affected
 datasetSummary: '$1 titles · built $2 · took $3 s'
 datasetPhaseRatings: Downloading ratings…
 datasetPhaseTitles: Downloading titles…
+datasetPhaseEpisodes: Downloading episodes (to tell when you've seen a whole series)…
 datasetPhaseIndexing: Building the title index…
 datasetPhaseWriting: Saving…
 datasetFailed: 'The last update failed: $1'
@@ -47,3 +48,48 @@ badgeTooltipNoReliableMatch: No reliable IMDb match. Click to search IMDb.
 popupDatasetMissing: IMDb data not downloaded yet.
 popupDatasetBuilding: 'Building IMDb data… $1%'
 popupDatasetReady: '$1 titles available'
+popupWatchedCount: '$1 watched · $2 watching'
+
+statusWatching: Watching
+statusWatched: Watched
+statusNotInterested: Not interested
+
+cardMovie: Movie
+cardSeries: Series
+cardRuntime: '$1 min'
+cardRating: 'IMDb $1/10 · $2 votes'
+cardBestGuess: 'Best guess: $1'
+cardNoReliableMatch: No reliable IMDb match
+cardOpenImdb: Open on IMDb
+cardSearchImdb: Search IMDb
+cardStatusClear: Click again to clear
+
+# Name of the viewer profile everything belongs to until profiles can be managed.
+profileDefaultName: Me
+
+historyHeading: Worth The Watch · watch history
+historyFound: '$1 titles found on this page.'
+historyNothing: No watch history found on this page yet. Scroll down a little, or reload the page.
+historyLoadAll: Load full history
+historyLoading: 'Loading your history… $1 titles so far'
+historyStop: Stop
+historyCheck: Check matches
+historyChecking: 'Matching $1 titles with IMDb…'
+historyRecognised: '$1 recognised: $2 as Watched, $3 as Watching.'
+historySeriesHeading: 'Series you started. Ticked ones become Watched, the rest Watching. Series that have ended and that you saw completely are ticked for you.'
+historyTickAll: Tick all
+historyUntickAll: Untick all
+historyEnded: 'ended $1'
+historyRunning: still running
+historyAllSeasons: 'all $1 seasons seen'
+historyWholeSeason: whole season seen
+historySomeSeasons: '$1 of $2 seasons seen'
+historyNoSeasons: To tick finished series for you, update the IMDb data in the dashboard (it then includes episodes).
+historySkipped: '$1 not sure and $2 not found: skipped. You can set those yourself from the tile.'
+historyShowSkipped: Show skipped titles
+historyImport: 'Import $1'
+historyDone: '$1 statuses added or updated.'
+historyDoneNote: Statuses you set yourself were left alone. Importing again is safe.
+historyNoData: Download the IMDb data in the dashboard first.
+historyFailed: 'Something went wrong: $1'
+historyClose: Close

@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { i18n } from '#i18n';
 import { useDataset } from '@/composables/useDataset';
+import { UI_LOCALE } from '@/shared/locale';
 
 const { info, status, building, percent, outdated, start, cancel, remove } = useDataset();
 
@@ -12,9 +13,14 @@ const phaseLabel = computed(() => {
   const { phase, done, total } = status.value.progress;
   switch (phase) {
     case 'ratings':
-    case 'titles': {
+    case 'titles':
+    case 'episodes': {
       const label =
-        phase === 'ratings' ? i18n.t('datasetPhaseRatings') : i18n.t('datasetPhaseTitles');
+        phase === 'ratings'
+          ? i18n.t('datasetPhaseRatings')
+          : phase === 'titles'
+            ? i18n.t('datasetPhaseTitles')
+            : i18n.t('datasetPhaseEpisodes');
       return total ? `${label} ${mb(done)} / ${mb(total)} MB` : label;
     }
     case 'indexing':
@@ -28,8 +34,8 @@ const phaseLabel = computed(() => {
 const summary = computed(() => {
   if (!info.value) return '';
   return i18n.t('datasetSummary', [
-    info.value.titleCount.toLocaleString(),
-    new Date(info.value.builtAt).toLocaleString(),
+    info.value.titleCount.toLocaleString(UI_LOCALE),
+    new Date(info.value.builtAt).toLocaleString(UI_LOCALE),
     (info.value.buildMs / 1000).toFixed(0),
   ]);
 });

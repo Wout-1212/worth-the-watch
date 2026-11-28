@@ -1,6 +1,7 @@
-import { parseBasicsLine, parseRatingLine } from './imdb-files';
+import { parseBasicsLine, parseEpisodeLine, parseRatingLine } from './imdb-files';
 import {
   DATASET_MIN_VOTES,
+  MAX_SEASON,
   SHORT_MIN_VOTES,
   TITLE_TYPE_CODES,
   genresToMask,
@@ -12,7 +13,8 @@ import {
  * The two passes of a dataset build, as pure functions over line batches
  * (so they're testable without a network or a browser):
  *   1. ratings file -> which titles have enough votes, and their rating;
- *   2. basics file  -> the kept titles, joined with their rating.
+ *   2. basics file  -> the kept titles, joined with their rating;
+ *   3. episodes file (optional) -> episodes per season of the kept series.
  */
 
 /** Packed rating: votes * 128 + rating10. One number per title keeps the Map small. */
@@ -102,4 +104,37 @@ export async function collectTitles(
     }
   }
   return { titles, stats: { linesRead, kept: titles.length } };
+}
+
+/**
+ * Episodes per season for the given series (the kept ones), from IMDb's
+ * episodes file. Episodes without a season number and specials (season 0)
+ * are ignored; a series with absurd season numbers gets no data at all.
+ */
+export async function collectEpisodes(
+  batches: AsyncIterable<string[]>,
+  seriesIds: ReadonlySet<number>,
+): Promise<{ seasons: Map<number, number[]>; stats: CollectStats }> {
+  const seasons = new Map<number, number[]>();
+  const unusable = new Set<number>();
+  let linesRead = 0;
+  for await (const lines of batches) {
+    for (const line of lines) {
+      if (!line || isHeader(line)) continue;
+      linesRead++;
+      const row = parseEpisodeLine(line);
+      if (!row || row.season === null || row.season < 1) continue;
+      if (!seriesIds.has(row.parentId)) continue;
+      if (row.season > MAX_SEASON) {
+        unusable.add(row.parentId);
+        continue;
+      }
+      let counts = seasons.get(row.parentId);
+      if (!counts) seasons.set(row.parentId, (counts = []));
+      while (counts.length < row.season) counts.push(0);
+      counts[row.season - 1]!++;
+    }
+  }
+  for (const id of unusable) seasons.delete(id);
+  return { seasons, stats: { linesRead, kept: seasons.size } };
 }

@@ -1,14 +1,24 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { browser } from 'wxt/browser';
 import { i18n } from '#i18n';
 import { useDataset } from '@/composables/useDataset';
+import { UI_LOCALE } from '@/shared/locale';
 import { useSettings } from '@/composables/useSettings';
+import { countByStatus } from '@/db/user';
 import { buildLabel } from '@/shared/build-info';
+import { activeProfile } from '@/shared/user-state';
 
 const { settings } = useSettings();
 const build = buildLabel();
 const { info, building, percent } = useDataset();
+
+// Extension pages share the extension's origin, so the popup reads the user
+// database directly (content scripts have to ask the background).
+const counts = ref<Awaited<ReturnType<typeof countByStatus>> | null>(null);
+onMounted(async () => {
+  counts.value = await countByStatus(await activeProfile.getValue());
+});
 
 const modeLabel = computed(() =>
   settings.value.mode === 'ratings' ? i18n.t('modeRatings') : i18n.t('modeRatingsAndTracking'),
@@ -16,7 +26,8 @@ const modeLabel = computed(() =>
 
 const datasetLine = computed(() => {
   if (building.value) return i18n.t('popupDatasetBuilding', [String(percent.value)]);
-  if (info.value) return i18n.t('popupDatasetReady', [info.value.titleCount.toLocaleString()]);
+  if (info.value)
+    return i18n.t('popupDatasetReady', [info.value.titleCount.toLocaleString(UI_LOCALE)]);
   return i18n.t('popupDatasetMissing');
 });
 
@@ -31,6 +42,9 @@ function openDashboard(): void {
     <p class="muted">{{ i18n.t('popupTagline') }}</p>
     <p>{{ i18n.t('popupCurrentMode', [modeLabel]) }}</p>
     <p :class="{ warning: !info && !building }">{{ datasetLine }}</p>
+    <p v-if="counts && settings.mode === 'ratingsAndTracking'">
+      {{ i18n.t('popupWatchedCount', [String(counts.watched), String(counts.watching)]) }}
+    </p>
     <button type="button" @click="openDashboard">{{ i18n.t('popupOpenDashboard') }}</button>
     <p class="build">{{ build }}</p>
   </main>

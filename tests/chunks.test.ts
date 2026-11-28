@@ -53,6 +53,19 @@ describe('title chunks', () => {
     expect(chunk!.originalTitles).toEqual(['Le fabuleux destin', '']);
     expect(findInTitleChunk(chunk!, 2)?.originalTitle).toBe('X');
   });
+
+  it('stores episodes per season, and reads chunks built before that column existed', () => {
+    const [chunk] = buildTitleChunks([
+      { ...entry(1, 'Show', 1), seasons: [7, 13, 0] },
+      entry(2, 'Film', 1),
+    ]);
+    expect(findInTitleChunk(chunk!, 1)?.seasons).toEqual([7, 13, 0]);
+    expect(findInTitleChunk(chunk!, 2)?.seasons).toEqual([]);
+
+    const old = { ...chunk! };
+    delete old.seasons; // DATASET_FORMAT 1
+    expect(findInTitleChunk(old, 1)?.seasons).toEqual([]);
+  });
 });
 
 describe('index chunks', () => {

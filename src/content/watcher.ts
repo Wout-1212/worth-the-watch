@@ -1,6 +1,7 @@
 import type { TileLookup, TileQuery } from '@/shared/lookup-types';
 import { normalizeTitle } from '@/shared/normalize';
 import type { SiteAdapter, TileInfo } from './adapters/types';
+import { isOwnNode } from './own-nodes';
 
 /**
  * Watches the page for tiles and gets each one looked up once.
@@ -39,9 +40,6 @@ export function queryKey(tile: TileInfo): string {
     '|',
   );
 }
-
-/** Our own badge insertions shouldn't trigger a rescan. */
-const OWN_NODE = 'wtw-badge-host';
 
 export function startWatcher(options: WatcherOptions): Watcher {
   const { adapter, root, lookup, render, lazy = true, batchMs = 60, scanMs = 250 } = options;
@@ -129,11 +127,7 @@ export function startWatcher(options: WatcherOptions): Watcher {
 
   const mo = new MutationObserver((records) => {
     const onlyOurs = records.every(
-      (r) =>
-        r.type === 'childList' &&
-        [...r.addedNodes, ...r.removedNodes].every(
-          (n) => (n as Element).classList?.contains(OWN_NODE) ?? false,
-        ),
+      (r) => r.type === 'childList' && [...r.addedNodes, ...r.removedNodes].every(isOwnNode),
     );
     if (onlyOurs) return;
     clearTimeout(scanTimer);

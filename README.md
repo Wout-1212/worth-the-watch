@@ -3,20 +3,20 @@
 IMDb ratings + watched status on Netflix, Prime Video and Disney+ tiles.
 Free, local-first, no account.
 
-> **Status:** project set up (V0). V1.0 (Prime Video ratings + watched status) is next; then Disney+, then Netflix.
+> **Status:** V1.0 in progress on Prime Video: ratings, hover card and manual statuses work. Next come viewer profiles and onboarding, then Disney+, then Netflix.
 
-## What it will do
+## What it does
 
-- Show the IMDb rating and vote count on every browse tile, with `IMDb ?` when a match is uncertain.
-- Track what you've watched (Watching / Watched / Not interested) per viewer profile; watched tiles are dimmed.
-- Keep your data in your browser. No account, no analytics. IMDb data is downloaded once, from IMDb, into your browser.
+- Shows the IMDb rating and vote count on every browse tile, with `IMDb ?` when a match is uncertain. Click the badge to open IMDb.
+- Hover the badge for details (title, year, type, runtime, genres, votes) and to mark the title **Watching / Watched / Not interested**. Watched and Not interested tiles are dimmed. Statuses are kept per viewer profile (managing profiles comes next).
+- Keeps your data in your browser. No account, no analytics. IMDb data is downloaded once, from IMDb, into your browser.
 
 Full project brief, research, scope and roadmap: [`docs/PROJECT.md`](docs/PROJECT.md)
 
 ## Tech stack
 
-[WXT](https://wxt.dev/) (Manifest V3) · TypeScript · Vue 3 · Vitest · ESLint + Prettier · pnpm.
-Planned: Dexie (IndexedDB), Papa Parse, Zod. Reasons for each choice: [`docs/PROJECT.md` §9](docs/PROJECT.md).
+[WXT](https://wxt.dev/) (Manifest V3) · TypeScript · Vue 3 · Dexie (IndexedDB) · Vitest · ESLint + Prettier · pnpm.
+Planned: Papa Parse, Zod. Reasons for each choice: [`docs/PROJECT.md` §9](docs/PROJECT.md).
 
 ## Development
 
@@ -34,6 +34,8 @@ pnpm dev         # dev build in .output/chrome-mv3-dev, rebuilds on save
 3. Open Prime Video (or Netflix): the page console logs `[Worth The Watch] prime: loaded…`.
 
 Chrome: same steps via `chrome://extensions`. WXT doesn't auto-launch a browser (`webExt.disabled` in `wxt.config.ts`).
+
+**No badges at all?** The dev build (`.output/chrome-mv3-dev`) only works while `pnpm dev` is running, because its background script comes from the dev server at `localhost:3000`. Start `pnpm dev`, or load the production build `.output/chrome-mv3` (`pnpm build`), which works on its own.
 
 **Changes not showing up?** WXT rebuilds on save, but the browser doesn't always reload the extension by itself. Click **reload** (↻) on the extension's card in `opera://extensions`, then reload the streaming tab. Content-script changes always need this.
 

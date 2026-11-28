@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { datasetStatus, type BuildEvent } from '@/shared/dataset-status';
 import { sendMessage } from '@/shared/messaging';
+import { settings } from '@/shared/settings';
 
 /**
  * Background side of the dataset build: opens the offscreen document,
@@ -40,7 +41,9 @@ export async function startBuild(): Promise<void> {
   });
   try {
     await openOffscreenDocument();
-    await sendMessage('offscreen:build');
+    // The episodes file (56 MB) only serves watched tracking: ratings-only mode skips it.
+    const { mode } = await settings.getValue();
+    await sendMessage('offscreen:build', { episodes: mode === 'ratingsAndTracking' });
   } catch (err) {
     await datasetStatus.setValue({
       state: 'failed',

@@ -7,7 +7,7 @@
  * Bump when the stored format or the title normalisation changes: the
  * extension then rebuilds the dataset once (user data is not touched).
  */
-export const DATASET_FORMAT = 1;
+export const DATASET_FORMAT = 2; // 2: episodes per season (2026-11-28)
 
 /**
  * Minimum IMDb votes for a title to be kept at all. Low on purpose (new and
@@ -16,6 +16,12 @@ export const DATASET_FORMAT = 1;
  * Starting value: measure the title count and build time, then tune.
  */
 export const DATASET_MIN_VOTES = 10;
+
+/**
+ * Season numbers above this are years or broadcast numbers (talk shows,
+ * soaps: "season 2019"), not seasons you binge: such series get no season data.
+ */
+export const MAX_SEASON = 60;
 
 /** Shorts are mostly noise on streaming services; keep only well-known ones. */
 export const SHORT_MIN_VOTES = 100;
@@ -113,4 +119,10 @@ export interface TitleEntry {
   genreMask: number;
   primaryTitle: string;
   originalTitle: string;
+  /**
+   * Series only: number of episodes per season, index 0 = season 1 (0 for a
+   * season IMDb lists no episodes for). Empty or missing = unknown (no
+   * episodes file in this build, or no usable season numbers).
+   */
+  seasons?: number[];
 }

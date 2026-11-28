@@ -7,7 +7,7 @@ import type { DatasetInfo } from '@/db/imdb';
  * than only in messages, so a dashboard opened mid-build shows the right state.
  */
 
-export type BuildPhase = 'ratings' | 'titles' | 'indexing' | 'writing';
+export type BuildPhase = 'ratings' | 'titles' | 'episodes' | 'indexing' | 'writing';
 
 export interface BuildProgress {
   phase: BuildPhase;
@@ -40,10 +40,12 @@ export const datasetStatus = storage.defineItem<DatasetStatus>('local:datasetSta
  * (docs/PROJECT.md §7.4): the titles download dominates.
  */
 const PHASES: readonly { phase: BuildPhase; weight: number }[] = [
-  { phase: 'ratings', weight: 0.08 },
-  { phase: 'titles', weight: 0.72 },
-  { phase: 'indexing', weight: 0.12 },
-  { phase: 'writing', weight: 0.08 },
+  { phase: 'ratings', weight: 0.07 },
+  { phase: 'titles', weight: 0.62 },
+  // Skipped in ratings-only mode: the bar then jumps this part.
+  { phase: 'episodes', weight: 0.15 },
+  { phase: 'indexing', weight: 0.09 },
+  { phase: 'writing', weight: 0.07 },
 ];
 
 /** Overall progress from 0 to 1, for a single progress bar. */

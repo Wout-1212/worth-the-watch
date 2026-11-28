@@ -1,18 +1,22 @@
-import { browser } from 'wxt/browser';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 import { i18n } from '#i18n';
 import { buildLabel } from '@/shared/build-info';
+import { UI_LOCALE } from '@/shared/locale';
 import { sendMessage } from '@/shared/messaging';
-import { DEFAULT_SETTINGS, settings } from '@/shared/settings';
+import { DEFAULT_SETTINGS, settings, type Settings } from '@/shared/settings';
 import type { TileLookup } from '@/shared/lookup-types';
+import { watchedRevision } from '@/shared/user-state';
 import type { SiteAdapter, TileInfo } from './adapters/types';
-import { badgeView, removeAllBadges, renderBadge, type BadgeOptions } from './badge';
+import { badgeView, canHaveStatus, removeAllBadges, renderBadge, type BadgeOptions } from './badge';
+import { startHistoryImport, type HistoryImport } from './history-import';
+import { startHoverCard, type CardContext, type CardOptions } from './hover-card';
+import { createStatusStore } from './statuses';
 import { startWatcher } from './watcher';
 
 /**
  * Shared content-script entry: every *.content.ts entrypoint calls this with
  * its site's adapter. Adapter (finds tiles) -> watcher (asks the background)
- * -> badge (draws the answer).
+ * -> badge (draws the answer, with the viewer's status) -> hover card.
  *
  * `ctx` is WXT's content-script context. It is invalidated when the extension
  * reloads or updates; everything started here stops then.
@@ -20,14 +24,39 @@ import { startWatcher } from './watcher';
 export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): void {
   if (!adapter.matches(new URL(location.href))) return;
 
+  const t = (key: string, substitutions?: string[]) =>
+    (i18n.t as (key: string, substitutions?: string[]) => string)(key, substitutions);
+  const locale = UI_LOCALE;
   const badgeOptions: BadgeOptions = {
     minVotes: DEFAULT_SETTINGS.minVotes,
-    locale: browser.i18n.getUILanguage(),
-    t: (key, substitutions) =>
-      (i18n.t as (key: string, substitutions?: string[]) => string)(key, substitutions),
+    locale,
+    tracking: DEFAULT_SETTINGS.mode === 'ratingsAndTracking',
+    dimWatched: DEFAULT_SETTINGS.dimWatched,
+    t,
   };
+  const cardOptions = (): CardOptions => ({ locale, tracking: badgeOptions.tracking, t });
 
   const unrated = import.meta.env.DEV ? unratedLog() : null;
+
+  // Badge host -> its tile, for the hover card. WeakMap: entries go away with the badges.
+  const cardContexts = new WeakMap<HTMLElement, CardContext>();
+
+  // Several status answers in a row cause one redraw.
+  let redrawTimer: ReturnType<typeof setTimeout> | undefined;
+  const redraw = () => {
+    clearTimeout(redrawTimer);
+    redrawTimer = setTimeout(() => {
+      watcher.rerender();
+      card.refresh();
+    }, 16);
+  };
+
+  const statuses = createStatusStore({
+    fetch: (tconsts) => sendMessage('status:get', tconsts),
+    save: (change) => sendMessage('status:set', change),
+    saveDetected: (changes) => sendMessage('status:auto', changes),
+    onChange: redraw,
+  });
 
   const watcher = startWatcher({
     adapter,
@@ -35,25 +64,97 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     lookup: (queries) => sendMessage('tiles:lookup', queries),
     render: (tile, result) => {
       const anchor = adapter.badgeAnchor?.(tile) ?? tile.element;
-      renderBadge(anchor, badgeView(result, badgeOptions, tile.title), adapter.badgePosition);
+      const status =
+        badgeOptions.tracking && canHaveStatus(result)
+          ? statuses.get(result.match.tconst)
+          : undefined;
+      // A "Continue watching" progress bar means you started it: Watching.
+      // Only on a confident match; the background never lets it override a
+      // status you set yourself or downgrade Watched.
+      if (badgeOptions.tracking && canHaveStatus(result) && tile.progress) {
+        statuses.detected({
+          tconst: result.match.tconst,
+          status: 'watching',
+          source: 'progressBar',
+          service: adapter.service,
+          ...(tile.serviceId && { serviceId: tile.serviceId }),
+        });
+      }
+      const host = renderBadge(
+        anchor,
+        badgeView(result, badgeOptions, tile.title, status),
+        adapter.badgePosition,
+      );
+      if (host) {
+        cardContexts.set(host, {
+          result,
+          siteTitle: tile.title,
+          service: adapter.service,
+          ...(tile.serviceId && { serviceId: tile.serviceId }),
+        });
+      }
       unrated?.add(tile, result);
     },
   });
 
+  const card = startHoverCard({
+    doc: document,
+    contextOf: (host) => cardContexts.get(host),
+    options: cardOptions,
+    statusOf: (tconst) => statuses.get(tconst),
+    setStatus: (change) => statuses.set(change),
+  });
+
   // Settings can change while the page is open (dashboard in another tab).
-  const applySettings = (value: { minVotes: number }) => {
+  const applySettings = (value: Settings) => {
     badgeOptions.minVotes = value.minVotes;
+    badgeOptions.tracking = value.mode === 'ratingsAndTracking';
+    badgeOptions.dimWatched = value.dimWatched;
     watcher.rerender();
+    card.refresh();
+    syncHistory();
   };
+
+  // On the service's watch-history page: offer an import (tracking mode only).
+  // Started after the settings are known, so it never flashes in ratings-only mode.
+  let historyImport: HistoryImport | null = null;
+  const syncHistory = () => {
+    const source = adapter.history;
+    const wanted = !!source && badgeOptions.tracking && source.matches(new URL(location.href));
+    if (wanted && !historyImport) {
+      historyImport = startHistoryImport({
+        doc: document,
+        source: source!,
+        service: adapter.service,
+        lookup: (queries) => sendMessage('tiles:lookup', queries),
+        save: (changes) => sendMessage('status:auto', changes),
+        t,
+      });
+    } else if (!wanted && historyImport) {
+      historyImport.stop();
+      historyImport = null;
+    }
+  };
+  // Streaming sites are single-page apps: the URL changes without a reload.
+  ctx.addEventListener(window, 'wxt:locationchange', syncHistory);
+
   void settings.getValue().then(applySettings);
   const unwatchSettings = settings.watch(applySettings);
+
+  // A status changed (in this tab or another one): re-read the statuses on this page.
+  const unwatchRevision = watchedRevision.watch(() => void statuses.refresh());
 
   console.info(`[Worth The Watch] ${adapter.service}: watching for tiles (${buildLabel()})`);
   if (import.meta.env.DEV) logTiles(adapter);
 
   ctx.onInvalidated(() => {
     watcher.stop();
+    card.stop();
+    historyImport?.stop();
+    statuses.stop();
+    clearTimeout(redrawTimer);
     unwatchSettings();
+    unwatchRevision();
     removeAllBadges(document);
   });
 }

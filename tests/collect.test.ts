@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectRatings, collectTitles } from '@/dataset/collect';
+import { collectEpisodes, collectRatings, collectTitles } from '@/dataset/collect';
 import { gunzipToText, lineBatches } from '@/dataset/lines';
 import { TITLE_TYPE_CODES } from '@/dataset/model';
 
@@ -68,5 +68,26 @@ describe('collectRatings + collectTitles', () => {
       endYear: 2013,
       runtime: 45,
     });
+  });
+});
+
+describe('collectEpisodes', () => {
+  const EPISODES = [
+    'tconst\tparentTconst\tseasonNumber\tepisodeNumber',
+    'tt0959621\ttt0903747\t1\t1',
+    'tt0000101\ttt0903747\t1\t2',
+    'tt0000102\ttt0903747\t3\t1', // season 2 missing in IMDb's list
+    'tt0000103\ttt0903747\t0\t1', // special: ignored
+    'tt0000104\ttt0903747\t\\N\t\\N', // no season number: ignored
+    'tt0000105\ttt7777777\t1\t1', // a series we didn't keep
+    'tt0000106\ttt0000200\t2019\t5', // talk show: season = year
+    'tt0000107\ttt0000200\t1\t1',
+  ].join('\n');
+
+  it('counts episodes per season for the kept series only', async () => {
+    const { seasons } = await collectEpisodes(batchesOf(EPISODES), new Set([903747, 200]));
+    expect(seasons.get(903747)).toEqual([2, 0, 1]);
+    expect(seasons.has(7777777)).toBe(false);
+    expect(seasons.has(200)).toBe(false); // absurd season numbers: no data rather than wrong data
   });
 });

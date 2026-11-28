@@ -7,7 +7,7 @@ import { buildDataset } from './build';
  * which forwards our events to the background.
  */
 
-export type WorkerCommand = { type: 'start' } | { type: 'cancel' };
+export type WorkerCommand = { type: 'start'; episodes: boolean } | { type: 'cancel' };
 
 /** Progress fires for every network chunk; a few updates a second is plenty. */
 const PROGRESS_INTERVAL_MS = 250;
@@ -20,11 +20,11 @@ const emit = (event: BuildEvent) => self.postMessage(event);
 export function startWorker(): void {
   self.onmessage = (e: MessageEvent<WorkerCommand>) => {
     if (e.data.type === 'cancel') controller?.abort();
-    if (e.data.type === 'start' && !controller) void run();
+    if (e.data.type === 'start' && !controller) void run(e.data.episodes);
   };
 }
 
-async function run(): Promise<void> {
+async function run(episodes: boolean): Promise<void> {
   controller = new AbortController();
   let lastEmit = 0;
   let lastPhase = '';
@@ -39,7 +39,7 @@ async function run(): Promise<void> {
   };
 
   try {
-    const info = await buildDataset({ onProgress, signal: controller.signal });
+    const info = await buildDataset({ onProgress, signal: controller.signal, episodes });
     emit({ type: 'done', info });
   } catch (err) {
     if (controller.signal.aborted) emit({ type: 'cancelled' });

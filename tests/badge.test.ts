@@ -5,6 +5,8 @@ import type { TileLookup } from '@/shared/lookup-types';
 const options: BadgeOptions = {
   minVotes: 100,
   locale: 'en',
+  tracking: true,
+  dimWatched: true,
   t: (key, subs = []) => `${key}(${subs.join(',')})`,
 };
 
@@ -17,6 +19,8 @@ const match = {
   kind: 'movie' as const,
   runtime: 169,
   genres: ['Adventure', 'Drama', 'Sci-Fi'],
+  endYear: 0,
+  seasons: [],
 };
 
 const rated: TileLookup = {
@@ -36,10 +40,42 @@ describe('badgeView', () => {
       votes: '2.6M',
       tooltip: 'badgeTooltipRated(Interstellar,2014,8.7,2,637,300)',
       href: 'https://www.imdb.com/title/tt0816692/',
+      status: null,
+      dim: false,
     });
   });
 
-  it('formats numbers for the browser language', () => {
+  it('shows the status and dims Watched and Not interested, not Watching', () => {
+    const watched = badgeView(rated, options, 'Interstellar', 'watched');
+    expect(watched).toMatchObject({ status: 'watched', dim: true });
+    expect(watched.tooltip).toMatch(/^statusWatched\(\) · badgeTooltipRated/);
+    expect(badgeView(rated, options, '', 'not_interested').dim).toBe(true);
+    expect(badgeView(rated, options, '', 'watching')).toMatchObject({
+      status: 'watching',
+      dim: false,
+    });
+  });
+
+  it('keeps the icon but drops the dimming when the setting is off', () => {
+    const view = badgeView(rated, { ...options, dimWatched: false }, '', 'watched');
+    expect(view).toMatchObject({ status: 'watched', dim: false });
+  });
+
+  it('shows no status at all in ratings-only mode', () => {
+    const view = badgeView(rated, { ...options, tracking: false }, '', 'watched');
+    expect(view).toMatchObject({ status: null, dim: false });
+    expect(view.tooltip).not.toContain('status');
+  });
+
+  it('never shows a status on an uncertain match', () => {
+    const uncertain = { ...rated, state: 'uncertain' } as TileLookup;
+    expect(badgeView(uncertain, options, '', 'watched')).toMatchObject({
+      status: null,
+      dim: false,
+    });
+  });
+
+  it('formats numbers for the given locale', () => {
     const nl = badgeView(rated, { ...options, locale: 'nl' });
     expect(nl.label).toBe('8,7');
   });
@@ -143,10 +179,45 @@ describe('renderBadge', () => {
     expect(a.style.position).toBe('relative');
   });
 
-  it('removeAllBadges cleans up', () => {
+  it('shows the status icon in the badge', () => {
+    const a = anchor();
+    renderBadge(a, badgeView(rated, options, '', 'watched'));
+    const icon = a.querySelector('.wtw-badge-host')!.shadowRoot!.querySelector('.status')!;
+    expect(icon.textContent).toBe('✓');
+    expect(icon.className).toBe('status watched');
+
+    renderBadge(a, badgeView(rated, options));
+    expect(icon.textContent).toBe('');
+  });
+
+  it('adds one dim overlay for a watched tile and removes it again', () => {
+    const a = anchor();
+    renderBadge(a, badgeView(rated, options, '', 'watched'));
+    renderBadge(a, badgeView(rated, options, '', 'not_interested'));
+    expect(a.querySelectorAll('.wtw-dim')).toHaveLength(1);
+    expect(a.querySelector<HTMLElement>('.wtw-dim')!.style.pointerEvents).toBe('none');
+
+    renderBadge(a, badgeView(rated, options, '', 'watching'));
+    expect(a.querySelector('.wtw-dim')).toBeNull();
+  });
+
+  it('removes the dim overlay together with the badge', () => {
+    const a = anchor();
+    renderBadge(a, badgeView(rated, options, '', 'watched'));
+    renderBadge(a, badgeView({ key: 'k', state: 'none' }, options));
+    expect(a.querySelector('.wtw-dim')).toBeNull();
+  });
+
+  it('returns the badge host, or null when hidden', () => {
+    const a = anchor();
+    expect(renderBadge(a, badgeView(rated, options))).toBe(a.querySelector('.wtw-badge-host'));
+    expect(renderBadge(a, badgeView({ key: 'k', state: 'none' }, options))).toBeNull();
+  });
+
+  it('removeAllBadges cleans up badges and overlays', () => {
     renderBadge(anchor(), badgeView(rated, options));
-    renderBadge(anchor(), badgeView(rated, options));
+    renderBadge(anchor(), badgeView(rated, options, '', 'watched'));
     removeAllBadges(document);
-    expect(document.querySelectorAll('.wtw-badge-host')).toHaveLength(0);
+    expect(document.querySelectorAll('.wtw-badge-host, .wtw-dim')).toHaveLength(0);
   });
 });

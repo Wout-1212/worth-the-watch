@@ -7,6 +7,7 @@ import {
   startBuild,
 } from '@/background/dataset-build';
 import { lookupTiles } from '@/background/lookup';
+import { applyAutoStatuses, getTileStatuses, setTileStatus } from '@/background/watched';
 import { onMessage } from '@/shared/messaging';
 
 // MV3 service worker. It is started on demand and stopped when idle, so it
@@ -18,6 +19,9 @@ export default defineBackground(() => {
   onMessage('dataset:cancel', () => cancelBuild());
   onMessage('build:event', ({ data }) => handleBuildEvent(data));
   onMessage('tiles:lookup', ({ data }) => lookupTiles(data));
+  onMessage('status:get', ({ data }) => getTileStatuses(data));
+  onMessage('status:set', ({ data }) => setTileStatus(data));
+  onMessage('status:auto', ({ data }) => applyAutoStatuses(data));
 
   browser.runtime.onInstalled.addListener(({ reason }) => {
     // First install: open the dashboard so the IMDb data can be downloaded.

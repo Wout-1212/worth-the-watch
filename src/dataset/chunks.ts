@@ -29,6 +29,11 @@ export interface TitleChunk {
   primaryTitles: string[];
   /** '' when the same as the primary title (saves space). */
   originalTitles: string[];
+  /**
+   * Episodes per season as "10,8,8" ('' = unknown / not a series). Missing in
+   * chunks built before DATASET_FORMAT 2.
+   */
+  seasons?: string[];
 }
 
 /** ~1,000 normalised titles, sorted, each with the ids that carry that title. */
@@ -58,6 +63,7 @@ export function buildTitleChunks(entries: readonly TitleEntry[], size = CHUNK_SI
       genreMasks: Uint32Array.from(part, (e) => e.genreMask),
       primaryTitles: part.map((e) => e.primaryTitle),
       originalTitles: part.map((e) => (e.originalTitle === e.primaryTitle ? '' : e.originalTitle)),
+      seasons: part.map((e) => e.seasons?.join(',') ?? ''),
     });
   }
   return chunks;
@@ -81,6 +87,7 @@ export function findInTitleChunk(chunk: TitleChunk, id: number): TitleEntry | nu
   const i = binarySearch(chunk.ids, id);
   if (i < 0) return null;
   const primaryTitle = chunk.primaryTitles[i]!;
+  const seasons = chunk.seasons?.[i];
   return {
     id,
     typeCode: chunk.typeCodes[i]!,
@@ -92,6 +99,7 @@ export function findInTitleChunk(chunk: TitleChunk, id: number): TitleEntry | nu
     genreMask: chunk.genreMasks[i]!,
     primaryTitle,
     originalTitle: chunk.originalTitles[i] || primaryTitle,
+    seasons: seasons ? seasons.split(',').map(Number) : [],
   };
 }
 

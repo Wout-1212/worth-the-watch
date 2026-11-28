@@ -154,7 +154,7 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 
 **General**
 - **First-run onboarding:** choose the mode, build the dataset with a progress bar, short explanation of what is stored where.
-- Interface in **English and Dutch** from the start (`_locales/en`, `_locales/nl`; no hard-coded UI strings).
+- Interface in **English only for now** (changed 2026-11-28; was English + Dutch). Strings stay in `src/locales/en.yml` (no hard-coded UI strings), so other languages can be added later; numbers and dates use `UI_LOCALE` (`src/shared/locale.ts`).
 - Basic settings (see §8.4). Credits page with the required IMDb attribution.
 - All data stored locally. Works in Chrome and Opera GX. Free, no monetisation (required by data terms, §15.3).
 
@@ -473,6 +473,8 @@ settings:  { ... }               // see §8.4
 
 The diagnostic match fields (`matchMethod`, `titleMatched`, `yearMatched`) explain *why* a candidate was picked, which makes wrong matches easy to debug. They describe the matching process only — no personal data.
 
+**Statuses across tabs (built 2026-11-28):** content scripts can't open the extension's IndexedDB, so they ask the background (`status:get` / `status:set`), which picks the active profile itself. After every write the background bumps `local:watchedRevision` in `chrome.storage`; every open tab watches that number and re-reads its statuses. Cross-tab updates without a `tabs` permission or a broadcast. The rule "`manual` always wins" is enforced in `setStatus` (`src/db/user.ts`), so later automatic sources can't downgrade a status.
+
 ### 7.2 Keep IMDb data and user data separate
 
 - IMDb stores and user stores live in **separate object stores** (or separate databases), so a dataset refresh can never overwrite watched history or manual corrections.
@@ -613,7 +615,7 @@ Detailed configuration lives here, not in the popup.
 | Build | **WXT 0.21** (exact version pinned) + `@wxt-dev/module-vue`; `srcDir: 'src'`, **auto-imports off** (`imports: false`) | Built-ins we need (shadow-root UI, `injectScript`, storage migrations, i18n, test fakes, zip, Firefox later). Explicit imports keep the code readable |
 | Popup / dashboard / onboarding | Vue 3 + `vue-router` (hash history) for the dashboard; composables, Pinia only if needed | Known stack |
 | Tile badge | **Plain TypeScript** DOM in a shadow root | Hundreds of tiles; a Vue app per tile is too heavy |
-| Hover card | **One** Vue app in one shadow root, repositioned per tile | Rich UI, single instance |
+| Hover card | **One** card in one shadow root on `document.body`, repositioned per badge; **plain TypeScript DOM** (changed 2026-11-28: was "one Vue app") | Single instance, not clipped by the tile rows. Plain DOM keeps Vue (~60 kB) out of the content script; the card is small enough to not need it |
 | Styling | Plain CSS + custom properties; scoped CSS in SFCs | Shadow roots need their own CSS; no Tailwind in content scripts |
 | IMDb data + user data | IndexedDB via **Dexie 4**, two separate databases (`wtw-imdb` rebuildable, `wtw-user` with migrations) | Declarative versions + upgrade functions, fast `bulkPut`, `liveQuery` for the dashboard |
 | Settings | WXT storage items on `chrome.storage.local` (`defineItem` with `version` + `migrations`) | Small data, change events in every context |
@@ -621,7 +623,7 @@ Detailed configuration lives here, not in the popup.
 | Dataset pipeline | `fetch` + `DecompressionStream('gzip')` + `TextDecoderStream` + own TSV line parser, in a Web Worker inside an offscreen document | Streams instead of loading ~280 MB in memory; no dependencies |
 | Netflix CSV | Papa Parse 5 | Quotes, encodings, streaming |
 | Validation | Zod 4 | JSON backups, CSV rows, message payloads at the edges |
-| i18n | `@wxt-dev/i18n` (on top of `chrome.i18n`), English + Dutch | **Follows the browser language**; no in-app switch (would need vue-i18n) |
+| i18n | `@wxt-dev/i18n` (on top of `chrome.i18n`), **English only for now** (2026-11-28) | Strings in `en.yml`, numbers/dates in `UI_LOCALE`; another language = one more yml file. No in-app switch (would need vue-i18n) |
 | Unit tests | Vitest + `WxtVitest` plugin + `fakeBrowser`; happy-dom for adapter fixtures; `fake-indexeddb` for DB + migration tests | Catch selector breakage and data loss |
 | E2E (later) | Playwright loading the unpacked build in Chromium | When there's a flow worth automating |
 | Lint / format | ESLint 9 flat config + `typescript-eslint` + `eslint-plugin-vue` + `eslint-plugin-no-unsanitized`; Prettier; `vue-tsc` type check | `no-unsanitized` blocks `innerHTML` with external data (§6.2 ScrollRate) |
@@ -783,7 +785,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [x] License: MIT (`LICENSE` added)
 - [x] Try WXT and plain Vite briefly, decide → WXT (§9.1)
 - [x] Spike: Opera GX supports `offscreen` + worker — **pass** (2026-11-22, Opera GX 139 / Chromium 155, `prototype/offscreen-spike`): offscreen doc, worker, streaming fetch + gunzip, IndexedDB all work. But 1.7M one-record-per-row writes took **131 s** (parse < 1 s). Write benchmark → **sorted-chunk layout** (§7.4)
-- [x] Scaffold WXT + TS + Vue (popup, options), i18n en/nl — onboarding page comes with the dataset build
+- [x] Scaffold WXT + TS + Vue (popup, options), i18n (en; Dutch dropped 2026-11-28) — onboarding page comes with the dataset build
 - [ ] Load unpacked in Opera GX: `opera://extensions` → Developer mode → Load unpacked `.output/chrome-mv3-dev`
 - [x] ESLint, Prettier, Vitest, basic CI (`.github/workflows/ci.yml`)
 - [ ] Verify IMDb dataset terms
@@ -792,25 +794,25 @@ Don't wait for all three services. Get the Netflix version working as early as p
 **V1.0 — Prime Video ratings + watched (week 1–2)**
 - [x] Fixture cleaner (`pnpm fixture:clean`) + cleaned Prime home page; *still to save: category, search, detail page*
 - [x] IMDb dataset download + IndexedDB build in offscreen worker, with progress, cancel and manual retry (dashboard card) — **first real run in Opera GX: 572,346 titles in 24 s** (2026-11-22); automatic weekly refresh + retry later
-- [ ] Schema v1 with separate IMDb / user stores (IMDb DB done: `wtw-imdb`; user DB comes with watched status)
+- [x] Schema v1 with separate IMDb / user stores: `wtw-imdb` (rebuildable) and `wtw-user` (`src/db/user.ts`: profiles, watched; `matches` comes as version 2 with match correction)
 - [x] Prime adapter: detect tiles, extract Prime id + title + type + season + progress (`docs/ADAPTERS.md`); page watcher for rows that load while scrolling still to do
 - [x] Matcher with confidence, diagnostics, `IMDb ?` fallback (`src/matching/match.ts`): title variants (alt title, part before `:`, credit prefix, leading "The") at lower confidence; type and year filters (series: year within the run); vote-ratio confidence; low-vote guards. On 335 real Prime tiles: **301 confident, 16 `IMDb ?`, 18 none**; every confident result reviewed, wrong ones turned into rules (`docs/ADAPTERS.md`)
 - [x] Background lookup (`tiles:lookup`, in-memory cache per dataset) + page watcher (MutationObserver, IntersectionObserver, batching, one query per title) — *persistent per-service-id cache comes with the user DB (V1.1, match corrections)*
 - [x] Badge: rating + compact votes in a shadow root on the artwork; greyed below min votes; `IMDb ?` when uncertain; click → IMDb page / IMDb search, without opening the tile — **live on Prime (2026-11-22, dev summary): 130 tiles looked up: 120 rated (92%), 5 `IMDb ?`, 5 no match**; no wrong ratings among the 10 checked
-- [ ] Hover card: title, year, type, genres, runtime, votes, status buttons
-- [ ] Manual statuses (Watching / Watched / Not interested), dim / ✓ tiles
-- [ ] Minimal settings: min votes, dim watched on/off, mode (ratings only / ratings + tracking)
-- [ ] Viewer profiles (create, switch in popup); watched data keyed per profile
+- [x] Hover card (`src/content/hover-card.ts`): opens on badge hover (300 ms), one card per page on `document.body`; title, year, type, runtime, genres, votes, status buttons, IMDb link. Uncertain matches: best guess + IMDb search, **no status buttons** (a status must never land on a guessed title). *Unit-tested; live check on Prime still to do*
+- [x] Manual statuses (Watching / Watched / Not interested): icon in the badge (▶ ✓ ✕), Watched + Not interested tiles dimmed (`dimWatched` setting); click the active status again to clear it; changes show in every open tab
+- [x] Minimal settings: min votes, dim watched on/off, mode (ratings only / ratings + tracking): all three in the dashboard and applied live in open tabs
+- [ ] Viewer profiles (create, switch in popup) — *data already keyed per profile (`activeProfile` storage item, automatic default profile); UI is next*
 - [ ] First-run onboarding (mode choice, dataset build progress)
-- [ ] i18n set up: English + Dutch, no hard-coded UI strings
+- [x] i18n set up: English only for now (2026-11-28), no hard-coded UI strings
 - [ ] **Use it for a week**, note issues
 
 **V1.1 — Data (week 3)**
-- [ ] Prime watch-history page import (preview, idempotent)
+- [x] Prime watch-history page import (preview, idempotent): panel on `/settings/watch-history` (`src/content/history-import.ts`, reader `src/content/adapters/prime-history.ts`). Page data + a small in-page `fetch` hook for older history (`prime-history-hook.js`); "Load full history" scrolls the page. Films → Watched; series → Watching, or Watched for the ones ticked as finished in the review list (pre-ticked when IMDb says the series ended AND the history covers every season, ≥80% of its episodes: needs the episodes file, `DATASET_FORMAT` 2, tracking mode only); only confident matches; `IMDb ?` / not found are listed and skipped. *Built against the structure described by a public-domain exporter; live check + real fixture still to do*
 - [ ] Manual match correction (edit IMDb ID)
 - [ ] JSON export/import with validation + pre-import backup
 - [ ] Wikidata bulk ID mapping (verify Prime/Disney+ property numbers; Netflix = P1874)
-- [ ] Auto *Watching* from Prime "Continue watching" progress bars
+- [x] Auto *Watching* from Prime "Continue watching" progress bars (any progress > 0 on a confident match; reported once per title per page, `status:auto`). Automatic sources only move a status forward (none → Watching → Watched) and never touch a manual status or Not interested (`setStatus`)
 
 **V1.2 / V1.3 — Disney+, Netflix (weeks 4–5)**
 - [ ] Disney+ adapter (shadow DOM traversal or main-world fetch hook) + fixtures/tests
@@ -865,7 +867,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 - [x] Build tool: **WXT** 0.21, pinned, auto-imports off (§9.1)
 - [x] Stack (§9): Vue 3 + vue-router, Dexie 4, WXT storage, @webext-core/messaging, Papa Parse, Zod 4, @wxt-dev/i18n (follows browser language), Vitest + fakeBrowser + happy-dom + fake-indexeddb, ESLint + Prettier, pnpm
 - [x] License: **MIT**
-- [ ] Badge design: compact pill vs corner ribbon; watched = dim vs ✓ vs both (setting?)
+- [x] Badge design (2026-11-28): compact pill top-left (Prime); hover the badge for the card, click for IMDb; status = icon in the badge + dimmed tile for Watched / Not interested (dimming is a setting)
 - [ ] Dataset vote cut-off (start low, measure)
 - [ ] Later: optional Laravel backend for a shared match cache — only with a concrete need
 

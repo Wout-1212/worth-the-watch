@@ -29,6 +29,8 @@ export interface DatasetInfo {
   indexChunks: number;
   /** Total build time in ms (download + parse + write). */
   buildMs: number;
+  /** Built with the episodes file (seasons per series). Missing in older data = false. */
+  episodes?: boolean;
 }
 
 export interface MetaRecord extends DatasetInfo {

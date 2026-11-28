@@ -1,5 +1,6 @@
-import type { TileLookup } from '@/shared/lookup-types';
+import type { MatchedTitle, TileLookup, WatchStatus } from '@/shared/lookup-types';
 import type { BadgePosition } from './adapters/types';
+import { BADGE_HOST_CLASS, DIM_CLASS, OWN_CLASSES } from './own-nodes';
 
 /**
  * The rating badge on a tile. Plain DOM (a tile row can hold hundreds of
@@ -18,44 +19,84 @@ export interface BadgeView {
   tooltip: string;
   /** Opened on click: the IMDb page, or an IMDb search when uncertain. */
   href: string | null;
+  /** The viewer's status, shown as an icon (only on confident matches, in tracking mode). */
+  status: WatchStatus | null;
+  /** Dim the artwork (Watched / Not interested, when the setting is on). */
+  dim: boolean;
 }
+
+export type StatusMessage = 'statusWatching' | 'statusWatched' | 'statusNotInterested';
+
+export const STATUS_MESSAGE: Record<WatchStatus, StatusMessage> = {
+  watching: 'statusWatching',
+  watched: 'statusWatched',
+  not_interested: 'statusNotInterested',
+};
+
+export const STATUS_ICON: Record<WatchStatus, string> = {
+  watching: '▶',
+  watched: '✓',
+  not_interested: '✕',
+};
 
 export type BadgeMessage =
   | 'badgeUncertain'
   | 'badgeTooltipRated'
   | 'badgeTooltipLowVotes'
   | 'badgeTooltipUncertain'
-  | 'badgeTooltipNoReliableMatch';
+  | 'badgeTooltipNoReliableMatch'
+  | StatusMessage;
 
 /**
  * Below this, the best guess is noise ("Mission: Impossible - Dead Reckoning"
  * -> "Mission (2001)", 52 votes, seen live) and isn't shown in the tooltip.
  */
-const WEAK_GUESS = 0.3;
+export const WEAK_GUESS = 0.3;
 
 export interface BadgeOptions {
   /** Ratings with fewer votes are shown greyed out (setting). */
   minVotes: number;
-  /** For number formatting ("8,7" / "2,3 mln." in Dutch). */
+  /** For number formatting (UI_LOCALE in src/shared/locale.ts). */
   locale: string;
+  /** "Ratings + tracking" mode: show statuses. Off = ratings only. */
+  tracking: boolean;
+  /** Dim Watched / Not interested tiles (setting). */
+  dimWatched: boolean;
   /** Translator, injected so the view logic is testable without browser.i18n. */
   t: (key: BadgeMessage, substitutions?: string[]) => string;
 }
 
 const IMDB = 'https://www.imdb.com';
 
+const HIDDEN: BadgeView = {
+  variant: 'hidden',
+  label: '',
+  votes: '',
+  tooltip: '',
+  href: null,
+  status: null,
+  dim: false,
+};
+
+/** True when a status may be shown or set for this result: only a confident match has a title to attach it to. */
+export function canHaveStatus(
+  result: TileLookup,
+): result is Extract<TileLookup, { match: MatchedTitle }> & { state: 'rated' } {
+  return result.state === 'rated';
+}
+
 /**
  * @param siteTitle The title as the streaming site shows it: an uncertain
  *   badge searches IMDb for that, not for our (possibly wrong) guess.
+ * @param status The viewer's status for the matched title, if any.
  */
 export function badgeView(
   result: TileLookup,
-  { minVotes, locale, t }: BadgeOptions,
+  { minVotes, locale, tracking, dimWatched, t }: BadgeOptions,
   siteTitle?: string,
+  status?: WatchStatus,
 ): BadgeView {
-  if (result.state !== 'rated' && result.state !== 'uncertain') {
-    return { variant: 'hidden', label: '', votes: '', tooltip: '', href: null };
-  }
+  if (result.state !== 'rated' && result.state !== 'uncertain') return HIDDEN;
   const m = result.match;
   const rating = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 1,
@@ -79,24 +120,28 @@ export function badgeView(
           ? t('badgeTooltipNoReliableMatch')
           : t('badgeTooltipUncertain', [m.title, year, rating]),
       href: `${IMDB}/find/?q=${encodeURIComponent(search)}&s=tt`,
+      status: null,
+      dim: false,
     };
   }
   const low = m.votes < minVotes;
+  const shown = tracking && status ? status : null;
+  const tooltip = t(low ? 'badgeTooltipLowVotes' : 'badgeTooltipRated', [
+    m.title,
+    year,
+    rating,
+    votesFull,
+  ]);
   return {
     variant: low ? 'lowVotes' : 'rated',
     label: rating,
     votes: votesShort,
-    tooltip: t(low ? 'badgeTooltipLowVotes' : 'badgeTooltipRated', [
-      m.title,
-      year,
-      rating,
-      votesFull,
-    ]),
+    tooltip: shown ? `${t(STATUS_MESSAGE[shown])} · ${tooltip}` : tooltip,
     href: `${IMDB}/title/${m.tconst}/`,
+    status: shown,
+    dim: dimWatched && (shown === 'watched' || shown === 'not_interested'),
   };
 }
-
-const HOST_CLASS = 'wtw-badge-host';
 
 const CSS = `
 :host { all: initial; }
@@ -126,6 +171,11 @@ const CSS = `
   .badge, .open { transition: none; }
   .badge:hover { transform: none; }
 }
+.status { font-weight: 700; }
+.status:empty { display: none; }
+.status.watched { color: #4ade80; }
+.status.watching { color: #60a5fa; }
+.status.not_interested { color: #a1a1aa; }
 .star { color: #f5c518; }
 .votes { color: #d4d4d8; font-weight: 500; }
 .lowVotes { color: #a1a1aa; }
@@ -157,7 +207,7 @@ const SWALLOWED = ['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 
 
 function createHost(doc: Document): HTMLElement {
   const host = doc.createElement('div');
-  host.className = HOST_CLASS;
+  host.className = BADGE_HOST_CLASS;
   for (const [prop, value] of Object.entries(HOST_STYLE)) {
     host.style.setProperty(prop, value, 'important');
   }
@@ -168,6 +218,9 @@ function createHost(doc: Document): HTMLElement {
   const badge = doc.createElement('span');
   badge.setAttribute('role', 'link');
   badge.tabIndex = -1;
+  const status = doc.createElement('span');
+  status.className = 'status';
+  status.setAttribute('aria-hidden', 'true'); // the aria-label names the status
   const star = doc.createElement('span');
   star.className = 'star';
   star.textContent = '★';
@@ -180,7 +233,7 @@ function createHost(doc: Document): HTMLElement {
   open.className = 'open';
   open.setAttribute('aria-hidden', 'true');
   open.textContent = '↗';
-  badge.append(star, label, votes, open);
+  badge.append(status, star, label, votes, open);
   shadow.append(style, badge);
 
   for (const type of SWALLOWED) {
@@ -195,17 +248,53 @@ function createHost(doc: Document): HTMLElement {
   return host;
 }
 
-/** Create, update or remove the badge on `anchor`. One badge per anchor. */
+/**
+ * Darkens the artwork of a Watched / Not interested tile. Our own element
+ * (not a style on the site's), so it doesn't depend on the site's CSS and
+ * disappears cleanly. `pointer-events: none`: the tile stays clickable.
+ */
+const DIM_STYLE: Record<string, string> = {
+  position: 'absolute',
+  inset: '0',
+  'z-index': '9', // under the badge host
+  background: 'rgba(0, 0, 0, 0.55)',
+  'pointer-events': 'none',
+  'border-radius': 'inherit',
+};
+
+const childWith = (anchor: HTMLElement, cls: string) =>
+  [...anchor.children].find((c) => c.classList.contains(cls)) as HTMLElement | undefined;
+
+function renderDim(anchor: HTMLElement, dim: boolean): void {
+  const existing = childWith(anchor, DIM_CLASS);
+  if (!dim) {
+    existing?.remove();
+    return;
+  }
+  if (existing) return;
+  const el = anchor.ownerDocument.createElement('div');
+  el.className = DIM_CLASS;
+  el.setAttribute('aria-hidden', 'true');
+  for (const [prop, value] of Object.entries(DIM_STYLE)) {
+    el.style.setProperty(prop, value, 'important');
+  }
+  anchor.append(el);
+}
+
+/**
+ * Create, update or remove the badge on `anchor`. One badge per anchor.
+ * Returns the badge host (the hover card finds its tile through it), or null when hidden.
+ */
 export function renderBadge(
   anchor: HTMLElement,
   view: BadgeView,
   position: BadgePosition = 'top-right',
-): void {
-  let host = [...anchor.children].find((c) => c.classList.contains(HOST_CLASS)) as
-    HTMLElement | undefined;
+): HTMLElement | null {
+  let host = childWith(anchor, BADGE_HOST_CLASS);
+  renderDim(anchor, view.dim);
   if (view.variant === 'hidden') {
     host?.remove();
-    return;
+    return null;
   }
   if (!host) {
     host = createHost(anchor.ownerDocument);
@@ -222,15 +311,19 @@ export function renderBadge(
 
   const badge = host.shadowRoot!.querySelector<HTMLElement>('[role="link"]')!;
   badge.className = `badge ${view.variant}`;
+  const status = badge.querySelector('.status')!;
+  status.className = `status ${view.status ?? ''}`.trim();
+  status.textContent = view.status ? STATUS_ICON[view.status] : '';
   badge.querySelector('.label')!.textContent = view.label;
   badge.querySelector('.votes')!.textContent = view.votes ? `· ${view.votes}` : '';
+  // No `title`: the browser's tooltip would cover the hover card, which shows the same.
   badge.setAttribute('aria-label', view.tooltip);
-  host.title = view.tooltip;
   if (view.href) host.dataset.href = view.href;
   else delete host.dataset.href;
+  return host;
 }
 
-/** Remove every badge (e.g. when the extension reloads and this script is invalidated). */
+/** Remove every badge and dim overlay (e.g. when the extension reloads and this script is invalidated). */
 export function removeAllBadges(doc: Document): void {
-  for (const host of doc.querySelectorAll(`.${HOST_CLASS}`)) host.remove();
+  for (const el of doc.querySelectorAll(OWN_CLASSES.map((c) => `.${c}`).join(','))) el.remove();
 }

@@ -43,4 +43,45 @@ export interface SiteAdapter {
    * another title; the page watcher rescans when they change.
    */
   observedAttributes?: string[];
+  /** The service's watch-history page, if it has one we can read. */
+  history?: HistorySource;
+}
+
+/** One title from a watch history (episodes of a series folded into one entry). */
+export interface HistoryEntry {
+  /** Unique per title in this history (service id when known). */
+  key: string;
+  rawTitle: string;
+  /** Cleaned title to match on, like TileInfo.title. */
+  title: string;
+  altTitles: string[];
+  type: 'movie' | 'series';
+  /** Season number, when the title says ("Reacher - Season 2"). */
+  season?: number;
+  /**
+   * The episodes of this title in the history (ids, so the same episode
+   * arriving twice counts once); empty for a film.
+   */
+  episodeIds: string[];
+  serviceId?: string;
+  year?: number;
+  /** Earliest date in the history; epoch ms. */
+  watchedAt?: number;
+}
+
+export interface HistorySource {
+  /** True on the watch-history page. */
+  matches(url: URL): boolean;
+  /** The entries present in the page now. */
+  read(doc: Document): HistoryEntry[];
+  /**
+   * Optional script to run in the page itself (web-accessible), for history
+   * the page loads later; it posts window messages that `hookMessage` reads.
+   */
+  hookScript?: '/prime-history-hook.js';
+  hookMessage?(data: unknown): HistoryEntry[];
+  /** More history can still be loaded. */
+  hasMore(doc: Document): boolean;
+  /** Ask the page to load more (e.g. scroll to the bottom). */
+  loadMore(doc: Document): void;
 }

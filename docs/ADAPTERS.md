@@ -56,6 +56,19 @@ Wrong matches found by reviewing every result, and the rule that now prevents th
 
 Still at risk: **Cash Truck** → the 2004 film, but in some countries *Wrath of Man* (2021) is released as "Cash Truck". No year in the page data for that tile. IMDb alternative titles (AKAs) for BE/NL/FR/DE would make *Wrath of Man* a candidate (and the most-voted), so AKAs matter for Prime even with an English profile. **Dune** → 2021 (5.7× the votes of the 1984 film): right in practice, but decided by votes alone.
 
+### Prime watch-history page (`/settings/watch-history`)
+
+**Status: NOT verified on a saved page yet** (2026-11-28). Built from the structure that the public-domain [Watch History Exporter for Amazon Prime Video](https://github.com/caret-collective/watch-history-exporter-for-amazon-prime-video) relies on (facts only, no code taken). The tests in `tests/prime-history.test.ts` use synthetic data in that shape.
+
+| What | Where | Notes |
+|---|---|---|
+| First part of the history | `<script type="text/template">` JSON → a widget with `widgetType: "watch-history"` → `content.content.titles` | Date sections `{ date, titles: [...] }` |
+| Per title | `{ title: { text, href }, gti, time, children? }` | `href` has `/detail/<id>/` (same id as the tiles); `time` = epoch ms; `children` = episodes → series. `text` is HTML-escaped |
+| Older history | the page's own `fetch()` calls while scrolling, same widget shape | Read by `prime-history-hook.js` in the page, passed on with `window.postMessage` |
+| More to load | `div[data-automation-id="activity-history-items"] > div > noscript` | Gone when everything is loaded |
+
+To verify: open the page with the extension loaded and check the panel's count and matches. A saved copy of this page **is your viewing history**: keep it in the git-ignored `raw/` folder only, never as a committed fixture (and the cleaner would strip the `<script>` that holds the data anyway). Check especially: is the JSON really in the page, do the scroll loads go through `fetch` (not XHR), and is a film/series ever listed without `/detail/` link.
+
 ## Disney+ · Netflix
 
 Not started (order: Prime Video → Disney+ → Netflix, see `docs/PROJECT.md` §11).

@@ -25,6 +25,35 @@ export interface MatchedTitle {
   /** Minutes; 0 when unknown. */
   runtime: number;
   genres: string[];
+  /** Series: the year it ended; 0 = still running (or unknown). */
+  endYear: number;
+  /** Series: episodes per season (index 0 = season 1); empty = unknown. */
+  seasons: number[];
+}
+
+/** A viewer's status for a title. No status = no record (docs/PROJECT.md §7.1). */
+export type WatchStatus = 'watching' | 'watched' | 'not_interested';
+
+export const WATCH_STATUSES: readonly WatchStatus[] = ['watching', 'watched', 'not_interested'];
+
+/** Where a status came from. `manual` always wins over the automatic sources. */
+export type StatusSource = 'manual' | 'progressBar' | 'history' | 'csv' | 'auto' | 'sync';
+
+export interface StatusChange {
+  tconst: string;
+  /** `null` clears the status. */
+  status: WatchStatus | null;
+  service: 'netflix' | 'prime' | 'disney';
+  serviceId?: string;
+}
+
+/** A status the extension detected itself (never overrides a manual one, see setStatus). */
+export interface AutoStatusChange extends StatusChange {
+  status: WatchStatus;
+  /** `progressBar`: "Continue watching" tiles. `history`: the service's watch-history page. */
+  source: 'progressBar' | 'history';
+  /** When it was watched (history import); epoch ms. */
+  watchedAt?: number;
 }
 
 export type TileLookup =
