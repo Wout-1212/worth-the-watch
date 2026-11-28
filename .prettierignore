@@ -9,3 +9,6 @@ prototype/
 
 # Saved page snapshots: test data, not source code.
 tests/fixtures/
+
+# Generated data (scripts/fetch-wikidata.mjs)
+src/data/

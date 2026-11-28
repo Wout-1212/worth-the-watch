@@ -221,6 +221,8 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
   console.info(`[Worth The Watch] ${adapter.service}: watching for tiles (${buildLabel()})`);
   if (import.meta.env.DEV) logTiles(adapter);
   const stopInspect = import.meta.env.DEV ? startDevInspect() : null;
+  // Data the site provides besides the page (Disney+): titles may read differently now.
+  const disconnect = adapter.connect?.(() => watcher.rescan());
 
   ctx.onInvalidated(() => {
     watcher.stop();
@@ -233,6 +235,7 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     unwatchMatches();
     unwatchProfiles();
     stopInspect?.();
+    disconnect?.();
     removeAllBadges(document);
   });
 }

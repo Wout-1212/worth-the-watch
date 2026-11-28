@@ -9,7 +9,7 @@ Free, local-first, no account.
 
 > Sharing a computer? Give each person their own browser profile: each one gets its own Worth The Watch data. Within one browser, automatic tracking only counts on *your* streaming profile.
 
-- Shows the IMDb rating and vote count on every browse tile, with `IMDb ?` when a match is uncertain. Click the badge to open IMDb.
+- Shows the IMDb rating and vote count on every browse tile of **Prime Video and Disney+** (Netflix later), with `IMDb ?` when a match is uncertain. Click the badge to open IMDb.
 - Hover the badge for details (title, year, type, runtime, genres, votes) and to mark the title **Watching / Watched / Not interested**. Watched and Not interested tiles are dimmed. Statuses are kept per viewer profile (managing profiles comes next).
 - Keeps your data in your browser. No account, no analytics. IMDb's public data is downloaded from IMDb into your browser when you ask for it, then updates itself once a week in the background (or monthly, or never: your choice in the dashboard).
 
@@ -47,6 +47,7 @@ Chrome: same steps via `chrome://extensions`. WXT doesn't auto-launch a browser 
 | `pnpm build` | Production build in `.output/chrome-mv3` |
 | `pnpm zip` | ZIP for friends / a store upload (production build) |
 | `pnpm icons` | Redraw the placeholder icons in `public/icon/` |
+| `pnpm wikidata` | Refresh the Disney+ → IMDb id list from Wikidata (`src/data/`) |
 | `pnpm typecheck` | `vue-tsc` type check |
 | `pnpm lint` | ESLint |
 | `pnpm format` / `format:check` | Prettier |
@@ -84,6 +85,7 @@ No account, no analytics, no backend. What is stored and what leaves the browser
 ## Credits
 
 Information courtesy of IMDb (https://www.imdb.com). Used with permission.
+Disney+ ids → IMDb ids: [Wikidata](https://www.wikidata.org) (CC0), shipped with the extension in `src/data/` (refresh with `pnpm wikidata` before a release).
 Ideas and techniques from the projects in [`docs/PROJECT.md` §6](docs/PROJECT.md); MIT-licensed code that gets reused will be credited here.
 
 ## License

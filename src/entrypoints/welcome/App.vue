@@ -27,8 +27,8 @@ function choose(mode: Mode): void {
   void update({ mode });
 }
 
-function openPrime(): void {
-  void browser.tabs.create({ url: 'https://www.primevideo.com/' });
+function open(url: string): void {
+  void browser.tabs.create({ url });
 }
 </script>
 
@@ -115,7 +115,12 @@ function openPrime(): void {
     <section v-if="info && !building" class="card done">
       <h2>3. {{ i18n.t('welcomeDoneHeading') }}</h2>
       <p>
-        <button type="button" @click="openPrime">{{ i18n.t('welcomeOpenPrime') }}</button>
+        <button type="button" @click="open('https://www.primevideo.com/')">
+          {{ i18n.t('welcomeOpenPrime') }}
+        </button>
+        <button type="button" @click="open('https://www.disneyplus.com/')">
+          {{ i18n.t('welcomeOpenDisney') }}
+        </button>
       </p>
       <ul>
         <li>{{ i18n.t('welcomeTipHover') }}</li>

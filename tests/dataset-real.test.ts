@@ -12,8 +12,10 @@ import {
   type IndexChunk,
 } from '@/dataset/chunks';
 import { collectEpisodes, collectRatings, collectTitles } from '@/dataset/collect';
-import { IMDB_DATASET_HOST, IMDB_FILES, idToTconst } from '@/dataset/imdb-files';
-import { matchTitle, type MatchLookups } from '@/matching/match';
+import { IMDB_DATASET_HOST, IMDB_FILES, idToTconst, tconstToId } from '@/dataset/imdb-files';
+import { matchTitle, type MatchLookups, type MatchResult } from '@/matching/match';
+import { imdbIdFor } from '@/background/service-ids';
+import { parseDisneyTitle } from '@/content/adapters/disney-title';
 import { gunzipToText, lineBatches } from '@/dataset/lines';
 import { kindOf, type TitleEntry } from '@/dataset/model';
 import { normalizeTitle } from '@/shared/normalize';
@@ -256,19 +258,38 @@ describe.skipIf(!enabled)('real IMDb dataset', () => {
     const log = JSON.parse(readFileSync(DISNEY_API, 'utf8')) as { url: string; body: unknown }[];
     for (const r of log) if (/explore\/v1\.\d+\/(set|search|page)/.test(r.url)) walk(r.body, 0);
 
+    // The real pipeline, as the extension runs it: Disney+ title rules
+    // (disney-title.ts), then the Wikidata id (service-ids.ts, same guard as
+    // lookup.ts: in our data and the same kind), then the matcher.
     const results = await Promise.all(
-      [...items.values()].map(async (item) => ({
-        item,
-        result: await matchTitle(
+      [...items.values()].map(async (item) => {
+        const mapped = imdbIdFor({ service: 'disney', serviceId: item.id });
+        const viaId = mapped ? byId.get(tconstToId(mapped)) : undefined;
+        if (viaId && kindOf(viaId.typeCode) === item.type) {
+          const result: MatchResult = {
+            entry: viaId,
+            confidence: 1,
+            confident: true,
+            method: null,
+            titleMatched: null,
+            candidates: 1,
+            reason: 'by id (Wikidata)',
+          };
+          return { item, result };
+        }
+        const parsed = parseDisneyTitle(item.title);
+        const year = item.year ?? parsed.year;
+        const result = await matchTitle(
           {
-            title: item.title,
-            altTitles: [],
+            title: parsed.title,
+            altTitles: parsed.altTitles,
             type: item.type,
-            ...(item.year && { year: item.year }),
+            ...(year && { year }),
           },
           lookups,
-        ),
-      })),
+        );
+        return { item, result };
+      }),
     );
     const confident = results.filter((x) => x.result.confident);
     const uncertain = results.filter((x) => x.result.entry && !x.result.confident);
@@ -288,5 +309,7 @@ describe.skipIf(!enabled)('real IMDb dataset', () => {
     console.log('UNCERTAIN:\n  ' + uncertain.map(line).join('\n  '));
     console.log('NO MATCH:\n  ' + none.map(line).join('\n  '));
     console.log('CONFIDENT (check by eye):\n  ' + confident.map(line).join('\n  '));
+    // Goal of the Disney+ adapter (docs/ADAPTERS.md): at least ~90% confident.
+    expect(confident.length).toBeGreaterThanOrEqual(Math.floor(results.length * 0.88));
   });
 });

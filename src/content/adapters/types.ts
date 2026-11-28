@@ -58,6 +58,18 @@ export interface SiteAdapter {
    * user's own profile (src/shared/own-profile.ts).
    */
   activeProfile?(doc: Document): string | null;
+  /**
+   * One service id per title (Disney+), not per season (Prime): the id then
+   * identifies a lookup on its own, and the background can map it to an IMDb
+   * id directly (Wikidata).
+   */
+  stableIds?: boolean;
+  /**
+   * Start listening to data the site provides besides the page (Disney+: its
+   * own catalogue responses). Call `onData` when titles may read differently
+   * now; the page is then scanned again. Returns a stop function.
+   */
+  connect?(onData: () => void): () => void;
 }
 
 /** One title from a watch history (episodes of a series folded into one entry). */

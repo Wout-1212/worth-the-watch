@@ -73,7 +73,9 @@ To verify: open the page with the extension loaded and check the panel's count a
 
 ## Disney+ (`www.disneyplus.com`)
 
-**Status:** researched 2026-11-28, adapter not built yet. Snapshots in `tests/fixtures/disney/raw/` (git-ignored: profile name, Continue watching): home, a category, search ("star"), a movie and a series page (saved with their shadow roots via `getHTML({ shadowRoots })`), plus `disney-api.json`, a recording of Disney+'s own data responses while clicking through. A Disney+ fixture cleaner is still to write before anything is committed.
+**Status:** adapter built 2026-11-28 (`src/content/adapters/disney.ts`, `disney-title.ts`, `disney-data.ts`; page script `src/entrypoints/disney-data.content.ts`); live check pending. Raw snapshots in `tests/fixtures/disney/raw/` (git-ignored); cleaned copies committed: `{home,category,search,movie,series}-page.html` (`pnpm fixture:clean <raw> <name>`: no account menu, no Continue watching or "for you" rows, no viewing progress) and `explore-sample.json` (`node scripts/clean-disney-api.mjs`: catalogue only, `infoBlock` reduced to the type).
+
+**After the adapter** (same 211 titles, real pipeline: title rules → Wikidata id → matcher): **194 confident (92%), 5 `IMDb ?`, 12 no match**, no wrong confident match found by eye. Left: Dutch-only titles not in Wikidata ("Star Wars: Jonge Jedi Avonturen", "Gereed voor de Landing: …", LEGO Star Wars specials), and things not on IMDb (a Disneyland ride video, a podcast).
 
 **Not shadow DOM any more.** Each page has only 2 shadow roots; the cards are plain DOM.
 

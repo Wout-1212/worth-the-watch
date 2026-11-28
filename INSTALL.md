@@ -1,9 +1,9 @@
 # Installing Worth The Watch
 
-Worth The Watch shows IMDb ratings and your watched status on Prime Video. It isn't in a web store yet, so you install it by hand. It takes two minutes.
+Worth The Watch shows IMDb ratings and your watched status on Prime Video and Disney+. It isn't in a web store yet, so you install it by hand. It takes two minutes.
 
-**Works in:** Chrome, Opera / Opera GX, Edge, Brave and Vivaldi (not Firefox or Safari, not on phones).
-**Streaming:** Prime Video on `www.primevideo.com` for now. Disney+ and Netflix come later.
+**Works in:** Chrome, Opera / Opera GX, Edge, Brave and Vivaldi, recent versions (Chromium 111 or newer); not Firefox or Safari, not on phones.
+**Streaming:** Prime Video (`www.primevideo.com`) and Disney+ (`www.disneyplus.com`). Netflix comes later.
 
 ## Install
 

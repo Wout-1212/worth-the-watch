@@ -11,6 +11,11 @@ export interface TileQuery {
   key: string;
   /** Which site asks: the user's match fixes are per service. */
   service: StreamingService;
+  /**
+   * The site's own id for the title, when it has one per title (Disney+):
+   * the background maps it to an IMDb id directly where known (Wikidata).
+   */
+  serviceId?: string;
   title: string;
   altTitles: string[];
   type?: 'movie' | 'series';

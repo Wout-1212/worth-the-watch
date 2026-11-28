@@ -151,3 +151,77 @@ describe('lookups with match fixes', () => {
     expect(await previewTitle('tt9999999')).toBeNull();
   });
 });
+
+describe('lookups by service id (Wikidata, Disney+)', () => {
+  // A real entry of src/data/wikidata-disney.json: Disney+ "Vaiana" (2026) = tt27419466.
+  const VAIANA = '46bee9e1-869a-4a04-a145-de2c28552866';
+  const vaiana = (overrides: Partial<TitleEntry> = {}): TitleEntry => ({
+    ...entry(27419466, 'Moana', 60_000),
+    startYear: 2026,
+    ...overrides,
+  });
+  const build = (entries: TitleEntry[]) =>
+    writeDataset(buildTitleChunks(entries), buildIndexChunks(entries), {
+      format: DATASET_FORMAT,
+      builtAt: Date.now() + Math.random(),
+      minVotes: 10,
+      titleCount: entries.length,
+      titleChunks: 1,
+      indexChunks: 1,
+      buildMs: 0,
+    });
+  const disneyQuery = (type: 'movie' | 'series' = 'movie'): TileQuery => ({
+    key: 'k',
+    service: 'disney',
+    serviceId: VAIANA,
+    title: 'Vaiana', // localized: the title matcher alone would find nothing
+    altTitles: [],
+    type,
+  });
+
+  beforeEach(async () => {
+    fakeBrowser.reset();
+    await userDb.matches.clear();
+    resetMatchFixCache();
+  });
+
+  it('matches exactly by id, where the title alone finds nothing', async () => {
+    await build([vaiana()]);
+    expect((await lookupTiles([disneyQuery()]))[0]).toMatchObject({
+      state: 'rated',
+      confidence: 1,
+      reason: 'by id (Wikidata)',
+      match: { tconst: 'tt27419466', title: 'Moana' },
+    });
+  });
+
+  it('ignores the id when IMDb says it is another kind of title (a Wikidata mistake)', async () => {
+    await build([vaiana()]);
+    expect((await lookupTiles([disneyQuery('series')]))[0]!.state).toBe('none');
+  });
+
+  it("ignores the id when that title isn't in the IMDb data", async () => {
+    await build([entry(1, 'Something Else', 500)]);
+    expect((await lookupTiles([disneyQuery()]))[0]!.state).toBe('none');
+  });
+
+  it("lets the user's own fix win over the id", async () => {
+    await build([vaiana(), entry(2, 'Other Film', 5000)]);
+    await saveMatchFix({
+      service: 'disney',
+      type: 'movie',
+      title: 'Vaiana',
+      rawTitle: 'Vaiana',
+      tconst: 'tt0000002',
+    });
+    expect((await lookupTiles([disneyQuery()]))[0]).toMatchObject({
+      fixed: true,
+      match: { tconst: 'tt0000002' },
+    });
+  });
+
+  it('only applies to the service it belongs to', async () => {
+    await build([vaiana()]);
+    expect((await lookupTiles([{ ...disneyQuery(), service: 'prime' }]))[0]!.state).toBe('none');
+  });
+});

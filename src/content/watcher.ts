@@ -34,13 +34,20 @@ export interface Watcher {
   rerender(): void;
   /** Ask the background again for every tile already answered (e.g. after a match fix). */
   relookup(): void;
+  /** Read the tiles again now (e.g. the site's data arrived): changed titles are looked up again. */
+  rescan(): void;
 }
 
 /** Same title in several rows -> one lookup. Prime ids differ per season, titles don't. */
-export function queryKey(tile: TileInfo): string {
-  return [tile.type ?? '', tile.year ?? '', normalizeTitle(tile.title), ...tile.altTitles].join(
-    '|',
-  );
+export function queryKey(tile: TileInfo, stableIds = false): string {
+  return [
+    // One id per title (Disney+): two titles with the same name stay apart.
+    ...(stableIds ? [tile.serviceId ?? ''] : []),
+    tile.type ?? '',
+    tile.year ?? '',
+    normalizeTitle(tile.title),
+    ...tile.altTitles,
+  ].join('|');
 }
 
 export function startWatcher(options: WatcherOptions): Watcher {
@@ -91,6 +98,7 @@ export function startWatcher(options: WatcherOptions): Watcher {
       pending.set(key, {
         key,
         service: adapter.service,
+        ...(adapter.stableIds && tile.serviceId && { serviceId: tile.serviceId }),
         title: tile.title,
         altTitles: tile.altTitles,
         ...(tile.type && { type: tile.type }),
@@ -118,7 +126,7 @@ export function startWatcher(options: WatcherOptions): Watcher {
     scanTimer = undefined;
     if (stopped) return;
     for (const tile of adapter.findTiles(root)) {
-      const key = queryKey(tile);
+      const key = queryKey(tile, adapter.stableIds);
       tiles.set(tile.element, tile);
       if (keyOf.get(tile.element) === key) continue; // already handled, same title
       keyOf.set(tile.element, key);
@@ -155,6 +163,10 @@ export function startWatcher(options: WatcherOptions): Watcher {
     },
     rerender() {
       for (const el of tiles.keys()) show(el);
+    },
+    rescan() {
+      clearTimeout(scanTimer);
+      scan();
     },
     relookup() {
       // Only tiles that were looked up before: the rest still waits to come near the screen.

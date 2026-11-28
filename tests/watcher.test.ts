@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { primeAdapter } from '@/content/adapters/prime';
-import type { TileInfo } from '@/content/adapters/types';
+import type { SiteAdapter, TileInfo } from '@/content/adapters/types';
 import { startWatcher, type Watcher } from '@/content/watcher';
 import type { TileLookup, TileQuery } from '@/shared/lookup-types';
 
@@ -128,5 +128,75 @@ describe('startWatcher', () => {
     expect(warn).toHaveBeenCalled();
     watcher.stop();
     warn.mockRestore();
+  });
+});
+
+describe('sites with one id per title (Disney+)', () => {
+  let watcher: Watcher | undefined;
+  afterEach(() => watcher?.stop());
+
+  /** A minimal adapter whose cards read whatever `titles` says right now. */
+  function fakeAdapter(doc: Document, titles: Map<string, string>): SiteAdapter {
+    return {
+      service: 'disney',
+      stableIds: true,
+      matches: () => true,
+      findTiles: () =>
+        [...doc.querySelectorAll<HTMLElement>('[data-id]')].map((element) => ({
+          element,
+          serviceId: element.dataset.id!,
+          title: titles.get(element.dataset.id!)!,
+          altTitles: [],
+          rawTitle: titles.get(element.dataset.id!)!,
+        })),
+    };
+  }
+
+  it('keeps two titles with the same name apart, and sends the id along', async () => {
+    const doc = new DOMParser().parseFromString(
+      '<main><div data-id="a"></div><div data-id="b"></div></main>',
+      'text/html',
+    );
+    const lookup = vi.fn(async (qs: TileQuery[]) => qs.map(answer));
+    watcher = startWatcher({
+      adapter: fakeAdapter(
+        doc,
+        new Map([
+          ['a', 'Dune'],
+          ['b', 'Dune'],
+        ]),
+      ),
+      root: doc,
+      lookup,
+      render: () => {},
+      lazy: false,
+      batchMs: 5,
+    });
+    await vi.waitFor(() => expect(lookup).toHaveBeenCalled());
+    const queries = lookup.mock.calls.flatMap(([qs]) => qs);
+    expect(queries.map((q) => q.serviceId).sort()).toEqual(['a', 'b']);
+  });
+
+  it('looks a card up again when its title changes (rescan, after the site data arrived)', async () => {
+    const doc = new DOMParser().parseFromString(
+      '<main><div data-id="a"></div></main>',
+      'text/html',
+    );
+    const titles = new Map([['a', 'Vaiana Selecteer voor informatie']]);
+    const lookup = vi.fn(async (qs: TileQuery[]) => qs.map(answer));
+    watcher = startWatcher({
+      adapter: fakeAdapter(doc, titles),
+      root: doc,
+      lookup,
+      render: () => {},
+      lazy: false,
+      batchMs: 5,
+    });
+    await vi.waitFor(() => expect(lookup).toHaveBeenCalledTimes(1));
+
+    titles.set('a', 'Vaiana');
+    watcher.rescan();
+    await vi.waitFor(() => expect(lookup).toHaveBeenCalledTimes(2));
+    expect(lookup.mock.calls[1]![0][0]!.title).toBe('Vaiana');
   });
 });

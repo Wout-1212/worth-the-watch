@@ -4,6 +4,7 @@ import { findIdsByTitleIn, findTitleIn, getDatasetInfo, type Slot } from '@/db/i
 import { matchTitle, type MatchLookups, type MatchResult } from '@/matching/match';
 import type { MatchedTitle, TileLookup, TileQuery } from '@/shared/lookup-types';
 import { fixFor } from './match-fixes';
+import { imdbIdFor } from './service-ids';
 
 /**
  * Answers the content scripts' tile lookups: matcher + IMDb database.
@@ -94,6 +95,23 @@ export async function lookupTiles(queries: TileQuery[]): Promise<TileLookup[]> {
             reason: 'fixed by you',
             candidates: 1,
             fixed: true,
+          };
+        }
+      }
+      // The site's own id, mapped to IMDb (Wikidata): exact, no guessing.
+      const mapped = imdbIdFor(q);
+      if (mapped) {
+        const entry = await lookups.titleById(tconstToId(mapped));
+        // Only when IMDb's title is in our data and is the same kind (a guard
+        // against a mistake in Wikidata); otherwise the matcher decides.
+        if (entry && (!q.type || kindOf(entry.typeCode) === q.type)) {
+          return {
+            key: q.key,
+            state: 'rated',
+            match: toMatched(entry),
+            confidence: 1,
+            reason: 'by id (Wikidata)',
+            candidates: 1,
           };
         }
       }

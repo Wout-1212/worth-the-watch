@@ -14,8 +14,12 @@ import type { UserManifest } from 'wxt';
  */
 const PUBLIC_KEY_FILE = 'keys/extension-public-key.txt';
 
-/** Offscreen documents with the WORKERS reason (the IMDb data build) arrived in Chromium 109. */
-export const MINIMUM_CHROME_VERSION = '109';
+/**
+ * Chromium 111: content scripts in the page's own world (Disney+ data,
+ * src/entrypoints/disney-data.content.ts). Offscreen documents (the IMDb data
+ * build) need 109.
+ */
+export const MINIMUM_CHROME_VERSION = '111';
 
 export function manifestFor({ mode }: { mode: string }): UserManifest {
   const key =

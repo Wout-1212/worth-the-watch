@@ -139,7 +139,7 @@ actionBuilding: 'Worth The Watch: downloading the IMDb data ($1)'
 welcomeTitle: Welcome to Worth The Watch
 welcomeTagline: IMDb ratings and your watched status, right on the streaming tiles.
 welcomeWhatHeading: What it does
-welcomeWhatRatings: Shows the IMDb rating and vote count on every tile of Prime Video (Disney+ and Netflix later).
+welcomeWhatRatings: Shows the IMDb rating and vote count on every tile of Prime Video and Disney+ (Netflix later).
 welcomeWhatHover: Hover a rating for details, and mark titles as Watching, Watched or Not interested.
 welcomeWhatHistory: Imports what you've watched from Prime Video's watch-history page.
 welcomeStoredHeading: What's stored where
@@ -157,6 +157,7 @@ welcomeDownloadWait: '$1% · you can keep browsing meanwhile'
 welcomeDownloadDone: The IMDb data is ready.
 welcomeDoneHeading: All set
 welcomeOpenPrime: Open Prime Video
+welcomeOpenDisney: Open Disney+
 welcomeTipHover: Hover a rating on a tile for details. Click it to open IMDb.
 welcomeTipHistory: "Open your watch history on Prime Video (Account & settings → Watch history) to import what you've watched."
 welcomeTipPin: Pin the extension's icon to your toolbar. In Opera GX it's behind the cube icon next to the address bar.
