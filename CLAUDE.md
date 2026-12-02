@@ -6,19 +6,28 @@ Context for Claude Code working in this repository.
 
 **Worth The Watch** — a free, privacy-first browser extension that shows IMDb ratings (with vote counts) and the user's watched status on the browse tiles of Netflix, Prime Video and Disney+.
 
-The full brief is in `docs/PROJECT.md`. Read it before proposing architecture or writing code. It contains the market research, scope (V1 vs later), privacy promise, a *proposed* architecture, risks, roadmap and open decisions.
+The full brief is in `docs/PROJECT.md` (~1000 lines, ~22k tokens). Don't read it whole: list its sections with `grep -n '^## ' docs/PROJECT.md` and read only the ones the task needs:
+
+| Need | Section |
+|---|---|
+| What's in or out of V1, incl. "What not to build (yet)" | §5 Scope |
+| Privacy promise | §4 |
+| Reusing code from reference repos (licenses) | §6 Inspiration |
+| Architecture (proposals, may change) | §7 |
+| UX and badge design | §8 |
+| Stack and folder structure | §9, §10 |
+| Roadmap and risks | §11, §12 |
+| Data sources (IMDb, Wikidata) and their limits | §15 |
+
+Read the whole brief only for work that spans the product (a new service, a change of architecture or scope). What each adapter reads from the page, and how fixtures are made, is in `docs/ADAPTERS.md`.
 
 ## Current state
 
 - **Decided (2026-11-22):** V1 scope (`docs/PROJECT.md` §5), stack (§9: WXT 0.21 pinned with auto-imports off, Vue 3, Dexie 4, TypeScript, Vitest, pnpm) and MIT license. Architecture details in §7 are still proposals that may change during implementation.
 - **Project scaffolded (V0):** WXT + Vue in `src/`, tests in `tests/`, CI in `.github/workflows/ci.yml`. Run `pnpm check` (type check, lint, format, tests) and `pnpm build` before calling work done. Auto-imports are off: import WXT helpers explicitly (`wxt/utils/...`, `wxt/browser`, `#i18n`).
+- **Service order:** Prime Video → Disney+ → Netflix (changed 2026-11-22). Prime Video and Disney+ adapters are built; the Netflix adapter is still a stub that finds no tiles.
+- **Test fixtures are huge:** the saved pages in `tests/fixtures/` (and `raw/` below them) are mostly minified HTML/JSON, up to ~130k tokens per file. Never `Read` a fixture whole or grep them without a narrow pattern. Use `grep -o` with a short pattern and limited context (e.g. `grep -oE '.{0,80}<pattern>.{0,80}' <file> | head`), or check behaviour through the adapter tests instead.
 - `prototype/hello-extension/` is a throwaway Manifest V3 extension used only to confirm a content script loads on the three sites in Opera GX / Chrome. Don't build the real product on top of it.
-
-## First tasks
-
-1. Help decide the open items in `docs/PROJECT.md` §14 (build tooling: WXT vs plain Vite; license; badge design). Present trade-offs, let me choose.
-2. Once decided, scaffold the real project (`src/`, tooling, lint, tests) and update `README.md` and `docs/PROJECT.md` to reflect the decisions.
-3. Start with V1.0 for **Prime Video** only (see roadmap). Order changed 2026-11-22: Prime Video → Disney+ → Netflix.
 
 ## Constraints and principles
 
