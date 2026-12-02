@@ -27,6 +27,7 @@ Read the whole brief only for work that spans the product (a new service, a chan
 - **Project scaffolded (V0):** WXT + Vue in `src/`, tests in `tests/`, CI in `.github/workflows/ci.yml`. Run `pnpm check` (type check, lint, format, tests) and `pnpm build` before calling work done. Auto-imports are off: import WXT helpers explicitly (`wxt/utils/...`, `wxt/browser`, `#i18n`).
 - **Service order:** Prime Video → Disney+ → Netflix (changed 2026-11-22). Prime Video and Disney+ adapters are built; the Netflix adapter is still a stub that finds no tiles.
 - **Test fixtures are huge:** the saved pages in `tests/fixtures/` (and `raw/` below them) are mostly minified HTML/JSON, up to ~130k tokens per file. Never `Read` a fixture whole or grep them without a narrow pattern. Use `grep -o` with a short pattern and limited context (e.g. `grep -oE '.{0,80}<pattern>.{0,80}' <file> | head`), or check behaviour through the adapter tests instead.
+- **`src/data/wikidata-disney.json` is generated** (~36k tokens) by `pnpm wikidata` (`scripts/fetch-wikidata.mjs`). Don't edit or `Read` it whole; change the script and regenerate, and grep the file narrowly when you need to check an entry.
 - `prototype/hello-extension/` is a throwaway Manifest V3 extension used only to confirm a content script loads on the three sites in Opera GX / Chrome. Don't build the real product on top of it.
 
 ## Constraints and principles
@@ -40,3 +41,8 @@ Read the whole brief only for work that spans the product (a new service, a chan
 - Minimal permissions: only the streaming domains and the IMDb dataset host.
 - Respect licenses of reference repos (see `docs/PROJECT.md` §6): MIT code may be reused with attribution; GPL-3 and unlicensed repos are for ideas only.
 - Keep scope tight: check the "What not to build (yet)" table before adding features.
+
+# Compact instructions
+
+Keep: the active task and which service/adapter it concerns, files changed and why, selectors or page structure found, failing tests and their errors, exact commands to continue.
+Drop: full command and test output, fixture and file contents, exploration that led nowhere, resolved lint or format issues.
