@@ -184,6 +184,21 @@ describe('Netflix hover preview and title lightbox (dialogs on top of the page)'
     expect(after.episodes!.slice(1).every((p) => p === 0)).toBe(true);
   });
 
+  it('reads the shown season of a series with several (the dropdown says which)', () => {
+    const series = page('lightbox-multiseason');
+    const info = netflixAdapter.readDetail!(series, at('/browse'))!;
+    expect(info).toMatchObject({ type: 'series', season: 1 });
+    expect(info.episodes).toHaveLength(10);
+    expect(series.querySelector('[data-uia="dropdown-toggle"]')!.textContent).toBe('Seizoen 1');
+
+    // Viewing progress is stripped from fixtures; same shape as a real recording.
+    const items = series.querySelectorAll('.episode-item');
+    items[0]!.insertAdjacentHTML('beforeend', '<progress max="1" value="0.9785"></progress>');
+    items[8]!.insertAdjacentHTML('beforeend', '<progress max="1" value="0.5655"></progress>');
+    const after = netflixAdapter.readDetail!(series, at('/browse'))!.episodes!;
+    expect(after.map(Math.round)).toEqual([98, 0, 0, 0, 0, 0, 0, 0, 57, 0]);
+  });
+
   it('has no lightbox on a plain browse page', () => {
     expect(netflixAdapter.readDetail!(page('browse'), at('/browse'))).toBeNull();
   });

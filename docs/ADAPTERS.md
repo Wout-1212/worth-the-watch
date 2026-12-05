@@ -144,10 +144,12 @@ Wikidata has 32,354 usable Netflix ids (P1874 → IMDb, `src/data/wikidata-netfl
 | Year | its own element inside `[data-uia="videoMetadata--container"]` ("2026"; the container's text runs year and runtime together) |
 | Film progress | `.previewModal-title-progress .progress-completed` with `style="width: 61%"`; text "89 van 145m" next to it; the play button then reads "Hervatten" |
 | Series progress | each episode: `<progress class="titleCard-progress" max="1" value="0.44">` (the one to resume; others have none). The title-level bar shows the same episode |
-| Seasons | a series with several seasons presumably has a season picker in the episode list's header (not seen: Trinity has one); season 1 assumed otherwise |
+| Seasons | verified on Narcos (`lightbox-multiseason`): the episode list header is `Afleveringen` + a `dropdown-toggle` button whose text is the season shown ("Seizoen 1"); the other seasons are only in the DOM while the dropdown is open, so only the shown season is read. A series without the dropdown is season 1 |
 
 Episodes and "more like this" in a lightbox are `div[data-uia="titleCard--container"][role=button]`, not links: no id, no badge.
 
-**Not seen yet:** the progress bar on a tile in a "Continue watching" row (`SELECTORS.progress` is a guess; the row is on the home page only and none was in a recording yet); a series with several seasons; watch history; playback.
+**Not seen yet:** the progress bar on a tile in a "Continue watching" row (`SELECTORS.progress` is a guess; the row is on the home page only and none was in a recording yet); playback. (Continue-watching row: may no longer exist; the lightbox covers *Watching*.)
+
+**Watch history:** `/viewingactivity`, rows `viewing-activity-page+list-item` (date span + title link `…/title/<id>`, the show's id for every episode), "show more" button `viewing-activity-page+show-more-btn`. Row text `Show: Seizoen N: "Episode"`, `Show: "Episode"` or `Film` (`netflix-history.ts`). Page dates are D/M/YY here; the downloadable CSV is M/D/YY, so the order is inferred.
 
 **From other projects (V2, unverified):** playback via the page's own player state, `netflix.appContext.state.playerApp.getState().videoPlayer.playbackStateBySessionId` → `{videoId, currentTime, duration, paused}` (`videoId` = the same id as `jbv`); needs a script in the page's world.
