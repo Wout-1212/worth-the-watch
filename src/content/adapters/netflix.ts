@@ -1,3 +1,4 @@
+import { netflixHistory } from './netflix-history';
 import type { DetailInfo, SiteAdapter, TileInfo } from './types';
 
 /**
@@ -132,6 +133,7 @@ function filledWidth(bar: Element | null): number | null {
 export const netflixAdapter: SiteAdapter = {
   service: 'netflix',
   stableIds: true,
+  history: netflixHistory,
 
   matches(url) {
     return url.hostname === 'www.netflix.com';
