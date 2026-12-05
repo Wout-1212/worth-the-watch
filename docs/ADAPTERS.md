@@ -133,8 +133,21 @@ Wikidata has 32,354 usable Netflix ids (P1874 → IMDb, `src/data/wikidata-netfl
 
 **Cleaning** (`scripts/clean-fixture.mjs`): drops the header and profile menu, personalised rows (continue watching, "we think you'll like", watch again, … English and Dutch) and progress bars; keeps `data-uia` and only the `jbv` query parameter. Row titles are `h2`.
 
-**Title lightbox** (opens over the browse page; seen in a raw recording 2026-12-05, not in a cleaned fixture: the cleaner keeps only the main view). `div[data-uia="modal-motion-container-DETAIL_MODAL"][role=dialog]`; the small hover preview is `…MINI_MODAL`. Title: the title-art `img[alt]` in `previewModal--player_container`. Series: has `[data-uia="episode-selector"]` (episodes are `div[data-uia="titleCard--container"][role=button]`, not links: no id, no tile badge). Year and runtime: `[data-uia="videoMetadata--container"]`. Play button: `a[data-uia="play-button"]` → `/watch/<id>` (for a series probably an *episode* id, so not the title id; the title id is most likely `?jbv=` in the page URL while the lightbox is open: unconfirmed). Genres/cast: `previewModal--tags-genre` / `previewModal--tags-person`.
+**Hover preview and title lightbox** (verified 2026-12-05 on raw recordings; cleaned fixtures `hover-preview.html`, `lightbox-film.html`, `lightbox-series.html`, made with `--dialogs-only`, viewing progress removed). Both are dialogs that open **on top of** the page: `div[role=dialog][data-uia="modal-motion-container-MINI_MODAL"]` (hover preview) and `…DETAIL_MODAL` (lightbox). The preview covers the tile **and our badge**, so a hover card could never be reached: both dialogs now get a badge of their own (each is a tile; the badge sits in `previewModal--player_container`, our card is mounted inside the dialog so Netflix keeps it open).
 
-**Not seen yet:** any progress indicator (the "Continue watching" bar, episode progress in a series lightbox; `SELECTORS.progress` is a guess), so `readDetail` (status from the lightbox) is not built; watch history; playback. Search results are verified (`search.html`: 96 `standard-card` tiles).
+| What | Signal |
+| --- | --- |
+| Title | first `img[alt]` with text in `previewModal--player_container` (the title art) |
+| Title id, preview | `a[href="/title/<id>"]` in the dialog. The play button's `/watch/<id>` is an **episode** id for a series (checked: Trinity's series id 81696435, its episode 81943183) |
+| Title id, lightbox | no `/title/` link. `?jbv=<id>` in the page address while it is open (**unconfirmed in the browser**); without it the title is matched by name |
+| Film or series | series has `[data-uia="episode-selector"]` (episodes: `.episode-item`, 7 in Trinity); no selector = film |
+| Year | its own element inside `[data-uia="videoMetadata--container"]` ("2026"; the container's text runs year and runtime together) |
+| Film progress | `.previewModal-title-progress .progress-completed` with `style="width: 61%"`; text "89 van 145m" next to it; the play button then reads "Hervatten" |
+| Series progress | each episode: `<progress class="titleCard-progress" max="1" value="0.44">` (the one to resume; others have none). The title-level bar shows the same episode |
+| Seasons | a series with several seasons presumably has a season picker in the episode list's header (not seen: Trinity has one); season 1 assumed otherwise |
+
+Episodes and "more like this" in a lightbox are `div[data-uia="titleCard--container"][role=button]`, not links: no id, no badge.
+
+**Not seen yet:** the progress bar on a tile in a "Continue watching" row (`SELECTORS.progress` is a guess; the row is on the home page only and none was in a recording yet); a series with several seasons; watch history; playback.
 
 **From other projects (V2, unverified):** playback via the page's own player state, `netflix.appContext.state.playerApp.getState().videoPlayer.playbackStateBySessionId` → `{videoId, currentTime, duration, paused}` (`videoId` = the same id as `jbv`); needs a script in the page's world.

@@ -122,3 +122,69 @@ describe('isPlausibleTitle', () => {
     for (const t of ['1883', '24', '9-1-1', 'Dark', 'ER']) expect(isPlausibleTitle(t)).toBe(true);
   });
 });
+
+describe('Netflix hover preview and title lightbox (dialogs on top of the page)', () => {
+  const dialogOf = (d: Document) => d.querySelector<HTMLElement>('[role="dialog"]')!;
+  const at = (path: string) => new URL(`https://www.netflix.com${path}`);
+
+  it('gives the hover preview a tile of its own, with the id from its /title/ link', () => {
+    const preview = page('hover-preview');
+    const [tile] = netflixAdapter.findTiles(preview);
+    expect(tile).toMatchObject({ serviceId: '80002479', element: dialogOf(preview) });
+    expect(tile!.title.length).toBeGreaterThan(0);
+    // The badge goes in the picture area; our card inside the dialog, so the preview stays open.
+    expect(netflixAdapter.badgeAnchor!(tile!).getAttribute('data-uia')).toBe(
+      'previewModal--player_container',
+    );
+    expect(netflixAdapter.cardMount!(tile!)).toBe(tile!.element);
+  });
+
+  it('does not use the play button id (an episode id for a series)', () => {
+    const series = page('lightbox-series');
+    const [tile] = netflixAdapter.findTiles(series);
+    expect(series.querySelector('a[data-uia="play-button"]')).not.toBeNull();
+    expect(tile!.serviceId).toBeUndefined();
+    expect(tile!.type).toBe('series');
+  });
+
+  it('reads a film lightbox: title, year, kind, and the id from ?jbv=', () => {
+    const film = page('lightbox-film');
+    const info = netflixAdapter.readDetail!(film, at('/browse?jbv=82647423'));
+    expect(info).toMatchObject({ type: 'movie', serviceId: '82647423' });
+    expect(info!.title.length).toBeGreaterThan(0);
+    expect(info!.year).toBeGreaterThan(1900);
+    expect(info!.progress).toBeUndefined(); // the fixture has no viewing progress
+    expect(netflixAdapter.readDetail!(film, at('/browse'))!.serviceId).toBeUndefined();
+  });
+
+  it('reads the progress bar of a started film', () => {
+    const film = page('lightbox-film');
+    dialogOf(film).querySelector('[data-uia="previewModal--player_container"]')!.insertAdjacentHTML(
+      'beforeend',
+      // Shape taken from a real recording.
+      `<div class="previewModal-title-progress"><div class="progress "><span class="progress-bar"><span role="presentation" class="progress-completed" style="width: 61%;"></span></span><span class="summary">89&nbsp;van&nbsp;145m</span></div></div>`,
+    );
+    expect(netflixAdapter.readDetail!(film, at('/browse'))!.progress).toBe(61);
+  });
+
+  it('reads the episodes of a series lightbox and how far each is', () => {
+    const series = page('lightbox-series');
+    const before = netflixAdapter.readDetail!(series, at('/browse'))!;
+    expect(before).toMatchObject({ type: 'series', season: 1 });
+    expect(before.episodes).toHaveLength(7);
+    expect(before.episodes!.every((p) => p === 0)).toBe(true);
+
+    const first = series.querySelector('.episode-item')!;
+    first.insertAdjacentHTML(
+      'beforeend',
+      `<progress class="titleCard-progress" max="1" value="0.44179389312977096"></progress>`,
+    );
+    const after = netflixAdapter.readDetail!(series, at('/browse'))!;
+    expect(Math.round(after.episodes![0]!)).toBe(44);
+    expect(after.episodes!.slice(1).every((p) => p === 0)).toBe(true);
+  });
+
+  it('has no lightbox on a plain browse page', () => {
+    expect(netflixAdapter.readDetail!(page('browse'), at('/browse'))).toBeNull();
+  });
+});

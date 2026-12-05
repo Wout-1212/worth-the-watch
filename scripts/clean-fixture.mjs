@@ -312,7 +312,17 @@ function cleanNetflix(doc) {
   }
 
   // 2. Keep the main view; drop the header with the account menu and the nav.
-  const content = doc.querySelector('.mainView, [data-uia="main-view"], main') ?? doc.body;
+  //    Netflix's hover preview and title lightbox are dialogs outside the main
+  //    view: they are kept too. With --dialogs-only they are ALL that is kept
+  //    (a small fixture for them, without a second copy of the rows).
+  const DIALOG = '[role="dialog"][data-uia^="modal-motion-container-"]';
+  const dialogsOnly = process.argv.includes('--dialogs-only');
+  const content = dialogsOnly
+    ? doc.createElement('div')
+    : (doc.querySelector('.mainView, [data-uia="main-view"], main') ?? doc.body);
+  for (const dialog of doc.querySelectorAll(DIALOG)) {
+    if (!content.contains(dialog)) content.append(dialog.cloneNode(true));
+  }
   for (const el of content.querySelectorAll(
     'header, nav, [role="navigation"], .pinning-header, [data-uia*="header"], [class*="account-menu"], [class*="profile"], [data-uia*="profile"]',
   )) {
@@ -340,8 +350,10 @@ function cleanNetflix(doc) {
     el.remove();
   }
 
-  // 4. Viewing progress on any tile left.
-  for (const el of content.querySelectorAll('[class*="progress"], [data-uia*="progress"]')) {
+  // 4. Viewing progress (tiles, and the dialogs': how far you are in a film or episode).
+  for (const el of content.querySelectorAll(
+    '[class*="progress"], [data-uia*="progress"], progress',
+  )) {
     el.remove();
   }
 
