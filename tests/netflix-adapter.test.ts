@@ -59,6 +59,12 @@ describe('netflixAdapter.findTiles on saved pages', () => {
     );
   });
 
+  it('reads search results', () => {
+    const results = netflixAdapter.findTiles(page('search'));
+    expect(results.length).toBeGreaterThan(50);
+    for (const t of results) expect(t.serviceId).toMatch(/^\d{5,}$/);
+  });
+
   it('reads a genre page too', () => {
     const genre = netflixAdapter.findTiles(page('browse-genre'));
     expect(genre.length).toBeGreaterThan(30);

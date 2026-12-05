@@ -133,6 +133,8 @@ Wikidata has 32,354 usable Netflix ids (P1874 → IMDb, `src/data/wikidata-netfl
 
 **Cleaning** (`scripts/clean-fixture.mjs`): drops the header and profile menu, personalised rows (continue watching, "we think you'll like", watch again, … English and Dutch) and progress bars; keeps `data-uia` and only the `jbv` query parameter. Row titles are `h2`.
 
-**Not seen on a saved page yet:** the "Continue watching" progress bar (`SELECTORS.progress` is a guess), the hover preview and the title detail modal (`readDetail` is not built), search results, watch history, playback.
+**Title lightbox** (opens over the browse page; seen in a raw recording 2026-12-05, not in a cleaned fixture: the cleaner keeps only the main view). `div[data-uia="modal-motion-container-DETAIL_MODAL"][role=dialog]`; the small hover preview is `…MINI_MODAL`. Title: the title-art `img[alt]` in `previewModal--player_container`. Series: has `[data-uia="episode-selector"]` (episodes are `div[data-uia="titleCard--container"][role=button]`, not links: no id, no tile badge). Year and runtime: `[data-uia="videoMetadata--container"]`. Play button: `a[data-uia="play-button"]` → `/watch/<id>` (for a series probably an *episode* id, so not the title id; the title id is most likely `?jbv=` in the page URL while the lightbox is open: unconfirmed). Genres/cast: `previewModal--tags-genre` / `previewModal--tags-person`.
+
+**Not seen yet:** any progress indicator (the "Continue watching" bar, episode progress in a series lightbox; `SELECTORS.progress` is a guess), so `readDetail` (status from the lightbox) is not built; watch history; playback. Search results are verified (`search.html`: 96 `standard-card` tiles).
 
 **From other projects (V2, unverified):** playback via the page's own player state, `netflix.appContext.state.playerApp.getState().videoPlayer.playbackStateBySessionId` → `{videoId, currentTime, duration, paused}` (`videoId` = the same id as `jbv`); needs a script in the page's world.
