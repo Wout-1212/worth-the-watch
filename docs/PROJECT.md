@@ -232,12 +232,18 @@ Repos analysed in November 2026 by reading the source (shallow clones), not just
 | [RileyXX/TMDB-Trakt-Syncer](https://github.com/RileyXX/TMDB-Trakt-Syncer) | TMDB ⇄ Trakt sync | **MIT** | Python + TMDB API | 2026-01-10 | ★ later (TMDB provider) |
 | [scottia/IMDb-Trakt-TMDb-Sync](https://github.com/scottia/IMDb-Trakt-TMDb-Sync) | IMDb → Trakt/TMDb sync | **MIT** | Go, GitHub Actions runner | 2026-11-05 | ★★ sync modes, Trakt access warning |
 | [MichelleFindlay/box-office-of-one](https://github.com/MichelleFindlay/box-office-of-one) | Personal Trakt dashboard | **GPL-3.0** | Plain PHP, flat-file cache | 2026-11-15 | ★★ stats dashboard ideas (V1.5) |
+| [rushilbh27/netflix-imdb](https://github.com/rushilbh27/netflix-imdb) (NoFluff) | Ratings overlay, Netflix (+ intro skipper) | **MIT** | Plain JS, OMDb (own key) | 2026-12-05 | ★★ Netflix selectors, dev mock page, DOM-break workflow |
+| [anubhav16/netflix-imdb-ratings](https://github.com/anubhav16/netflix-imdb-ratings) | Ratings overlay + rating filter, Netflix | **None** (README says MIT, no LICENSE file) | Plain JS, OMDb, Vercel analytics backend | 2026-04-17 | ★ Netflix tile variants |
+| [Pankajtanwarbanna/IMDBuddy](https://github.com/Pankajtanwarbanna/IMDBuddy) | Ratings overlay, 4 services | **MIT** | Plain JS, IMDb suggestion API + Cinemeta | 2026-08-12 | – nothing new (title-only matching) |
+| [giaaaacomo/SYNCIO-companion](https://github.com/giaaaacomo/SYNCIO-companion) | Fork of Universal Trakt Scrobbler + Stremio | **MIT** (trakt-tools) | TypeScript + Webpack, 30+ services | 2026-07-10 | ★★★ V2 playback + history per service |
+| [JustAuramo/Official-Trakt-Scrobbler](https://github.com/JustAuramo/Official-Trakt-Scrobbler) | Stale fork of UTS (minified build only) | **None** | Built JS bundles | 2022-09-11 | – skip; only its regional service list |
+| [valentin-gosselin/trakt-scrobbler-ha-integration](https://github.com/valentin-gosselin/trakt-scrobbler-ha-integration) | Home Assistant add-on (Plex/Jellyfin/Emby/Kodi) | **MIT** | Python | 2026-09-03 | – not relevant |
 
 Earlier references (not re-analysed in this pass):
 
 | Repo | License | What to learn from it |
 |---|---|---|
-| [trakt-tools/universal-trakt-scrobbler](https://github.com/trakt-tools/universal-trakt-scrobbler) | **MIT** | Playback detection + history sync per service (Netflix, Prime, Disney+). TypeScript + Webpack. Reference for V2 auto-tracking and Trakt sync. Has a CLI to scaffold a new service. |
+| [trakt-tools/universal-trakt-scrobbler](https://github.com/trakt-tools/universal-trakt-scrobbler) | **MIT** | Playback detection + history sync per service (Netflix, Prime, Disney+). TypeScript + Webpack. Reference for V2 auto-tracking and Trakt sync. Has a CLI to scaffold a new service. Re-analysed 2026-12-05, see §6.2. |
 | [fran2889/flix-monkey](https://github.com/fran2889/flix-monkey) | **GPL-3.0** (ideas only) | TypeScript + Rollup + Vitest. Caching by release age (old titles forever, recent 30 days, unmatched 1 day). Manual IMDb-ID correction via pencil button on the badge; overrides survive cache clears. |
 | [ackinc/webext-movie-ratings](https://github.com/ackinc/webext-movie-ratings) (Sift) | **None** → do not copy | pnpm monorepo (`packages/extension`, `shared/`), TypeScript, builds for Chrome/Firefox/Edge. |
 | [Disney plus plus plus (Greasy Fork)](https://greasyfork.org/scripts/477777-disney-plus-plus-plus/code) | **MIT** | Reads Disney+'s own API responses (e.g. `/svc/search/disney/`) for title + year instead of scraping shadow DOM. Key trick for the Disney+ adapter. |
@@ -389,6 +395,53 @@ Same structure as the IMDb syncer, but TMDB has a real API (`/3/account`, `/watc
 - Data sources worth knowing: TMDB `/watch/providers` (data from JustWatch, needs attribution) for "where to stream"; **Wikidata** (free, no key) for awards.
 
 GPL-3 → ideas only, no code.
+
+#### rushilbh27/netflix-imdb — "NoFluff" (MIT, added 2026-12-05)
+
+**What:** Netflix-only overlay (IMDb + RT + Metacritic via the user's own OMDb key) plus an unrelated intro/ad skipper. Updated the day it was read, so its Netflix selectors are current.
+
+**How:**
+
+- **All Netflix-specific strings in one `SELECTORS` object.** Cards are found through routing links (`a[href*="/watch/"], a[href*="jbv="]`) and `data-uia` hooks (`previewModal--container`, `videoMetadata--container`), then climbed to the card container. Title chain: `img[alt]` → link `aria-label` → `.fallback-text` → `[data-uia*="title"]`.
+- `isPlausibleTitle()` rejects page controls and numbers that look like titles ("Play", "98% Match", "7.8/10", "37,944 votes") but allows numeric titles (1883, 24, 9-1-1).
+- **Never reads its own output**: everything it injects matches an `OWN` selector, and the observer ignores mutations inside it. A past bug re-queried its own score chip as a show name and looped.
+- Matching: strip "Season N", query with year, retry without; Dice bigram similarity **< 0.6 → `?`** linking to an IMDb search. Same stance as our `IMDb ?`, but by title string, not id.
+- **Break-handling workflow:** logs "Found 0 title cards on a browse page" when a browse page yields nothing; debug flag via `localStorage`; GitHub issue templates `dom-break` (asks for the card's `outerHTML`) and `wrong-rating`.
+- `dev/mock-netflix.html` + `dev/stub-chrome.js`: a fake Netflix page with **fictional titles** and a stubbed `chrome.*`, so the UI can be developed without an account.
+
+**What we take (MIT, ideas):**
+
+- Netflix adapter starting hypothesis: link hrefs + `data-uia`, one selector table, a logged "0 cards" health warning. These are **unverified** until we have a Netflix fixture (see `docs/ADAPTERS.md`).
+- A mock Netflix page with fictional titles would unblock Netflix work and UI tests while there is no login.
+- The `isPlausibleTitle` idea, and an explicit "own nodes" guard in every adapter (our shadow-root badges help, but check the observer doesn't react to them).
+- A dev-only debug flag and a `dom-break` issue template asking for card HTML.
+
+**What we skip:** the skipper (out of scope), the `debugger` permission it needs, the user-supplied OMDb key.
+
+#### anubhav16/netflix-imdb-ratings (no license file) and IMDBuddy (MIT)
+
+**anubhav16:** OMDb badges plus a top-bar rating filter (5+ … 8.5+) that hides tiles and collapses rows, and a Vercel/Postgres analytics backend (the opposite of our privacy promise). Row filtering is already rejected in §5. **Only useful detail:** Netflix tile selectors that **exclude Top 10 "ranking" tiles** (`.slider-item:not(.ranking-item)`, `[data-uia="ptrack-content"]:not([data-uia*="ranking"])`) and a search-results variant (`data-uia="search-gallery-video-card"`, `data-testid="hit-title"`). Top 10 tiles carry a big rank number and need their own handling in the Netflix adapter. Ideas only.
+
+**IMDBuddy:** title-string matching through IMDb's undocumented suggestion endpoint plus Stremio's Cinemeta, one network call per title. Nothing to take; it confirms the "every title leaves the browser" pattern we avoid. Its privacy policy is a decent template for ours.
+
+#### trakt-tools/universal-trakt-scrobbler, read through SYNCIO-companion (MIT)
+
+Re-analysed 2026-12-05 via the maintained fork (SYNCIO adds a Stremio service; JustAuramo's fork is a 2022 minified build with nothing to read). One folder per service (`Api`, `Parser`, `Service` files) with `hasScrobbler` / `hasSync` flags, close to our adapter split. Relevant for **V2 auto-tracking and history sync**:
+
+| Service        | Playback ("now watching")                                                                                                                                                                 | History                                                                                                                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Netflix**    | Injected **page-world** script reads `netflix.appContext.state.playerApp.getState().videoPlayer.playbackStateBySessionId` → `{videoId, currentTime, duration, paused}`                    | Logged-in call to Netflix's internal `viewingActivity` (falcor `pathEvaluator`); items have `movieID`, `bookmark`, `duration`. They had to add a fallback when Netflix removed the bulk endpoint: it breaks often |
+| **Prime Video** | DOM/URL based                                                                                                                                                                             | `getWatchHistorySettingsPage` → widget `watch-history`, ids are `gti`; territory from `GetAppStartupConfig`                                                                                                   |
+| **Disney+**    | URL `/play/<uuid>`; `progress-bar` custom element → shadow root `.progress-bar__thumb` `aria-valuenow / aria-valuemax`; `toggle-play-pause` shadow button class tells paused              | None (scrobble only)                                                                                                                                                                                          |
+
+**What we take:**
+
+- **Netflix `videoId` is the same number as `/watch/<id>` and Wikidata P1874**, so V2 playback can feed straight into our `service:serviceId` key without any title matching. It needs a `world: 'MAIN'` script (content scripts can't see `window.netflix`).
+- The internal history endpoints (Netflix, Prime) work but are the fragile route and need the user's session. This supports keeping **CSV import (V1.1) as the stable path** and treating live history as optional later.
+- Disney+ progress via the `progress-bar` element is a candidate for V2 _Watching_ (we use detail-page progress now, which is enough for V1). Their title/episode parsing from `.title-field` / `.subtitle-field` text is locale-dependent ("S1: afl. 6"), so we keep using Disney's own data instead.
+- UTS also lists **regional services** (Streamz, VTM GO, VRT MAX, GoPlay) as scrobble-only. Not V1 scope; worth knowing if services are added later.
+
+**Home Assistant integration (MIT):** it only says Netflix/Prime/Disney+ "do not expose metadata" to Home Assistant media players. That is about HA, not browser extensions, so it is not relevant.
 
 ### 6.3 Cross-cutting lessons → how Worth The Watch improves
 

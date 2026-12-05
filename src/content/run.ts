@@ -21,6 +21,7 @@ import { detailAllowed, detailStatus } from './detail-status';
 import { createStatusStore } from './statuses';
 import { startWatcher } from './watcher';
 import { startDevInspect } from './dev-inspect';
+import { startDevRecord } from './dev-record';
 
 /**
  * Shared content-script entry: every *.content.ts entrypoint calls this with
@@ -222,6 +223,7 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
   console.info(`[Worth The Watch] ${adapter.service}: watching for tiles (${buildLabel()})`);
   if (import.meta.env.DEV) logTiles(adapter);
   const stopInspect = import.meta.env.DEV ? startDevInspect() : null;
+  const stopRecord = import.meta.env.DEV ? startDevRecord(adapter.service) : null;
   // Data the site provides besides the page (Disney+): titles may read differently now.
   const disconnect = adapter.connect?.(() => {
     watcher.rescan();
@@ -298,6 +300,7 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     unwatchMatches();
     unwatchProfiles();
     stopInspect?.();
+    stopRecord?.();
     disconnect?.();
     detailObserver?.disconnect();
     clearTimeout(detailTimer);

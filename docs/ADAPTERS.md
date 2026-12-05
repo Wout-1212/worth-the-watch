@@ -4,6 +4,8 @@ What each adapter reads from the page, how it was verified, and what is still un
 
 ## Fixtures
 
+**Quickest way (dev build):** run `pnpm dev`, load `.output/chrome-mv3-dev`, open the page, scroll and (if needed) hover or open a title, then press **Alt+Shift+S**. The page downloads as `wtw-<service>-<page>.html`. Run `pnpm fixture:take` (reads ~/Downloads, or pass a folder): it moves each recording to `tests/fixtures/<service>/raw/<page>.html` and runs the cleaner. Do the steps below by hand only if that fails.
+
 Saved pages are the test data for adapters. Raw snapshots contain account data, so:
 
 1. Open the page, let it load, scroll a little so rows render.
@@ -114,6 +116,23 @@ Disney+ loads everything from `disney.api.edge.bamgrid.com/explore/v1.21/…` (`
 
 Estimated with Wikidata + rules: ≈ 94% confident.
 
-## Netflix
+## Netflix (`www.netflix.com`)
 
-Not started. Wikidata has 32,845 items with a Netflix ID (P1874): the same id mapping will likely help there.
+Last verified 2026-12-05 on two saved pages (`tests/fixtures/netflix/browse.html`, `browse-genre.html`; Dutch interface), plus live in the browser. Adapter: `src/content/adapters/netflix.ts`; every selector is in `SELECTORS` at the top.
+
+| What | Signal (verified) |
+| --- | --- |
+| Tile | the link itself: `<a data-uia="standard-card" href="/browse?jbv=<id>" aria-label="<title>">`. Classes are hashed (`default-ltr-iqcdef-cache-…`): never use them |
+| Service id | `jbv=<id>` in the link (older/other pages: `/watch/<id>`). One id per title (`stableIds`), the same number as Wikidata P1874 |
+| Title | the link's `aria-label`; the picture's `alt` is empty |
+| Kinds (`data-uia`) | `standard-card` (rows), `ranked-card` (Top 10), **`cloud-game-card`** (Netflix Games: skipped), **`episodic-card`** (an episode, labelled "Pilot": skipped, it would match the wrong title) |
+| Active profile | `[data-uia="navigation+profile-menu+trigger"] img` → `alt` is the profile name |
+| Type, year | not on the tile. The matcher decides from the title alone (ids from Wikidata are exact) |
+
+Wikidata has 32,354 usable Netflix ids (P1874 → IMDb, `src/data/wikidata-netflix.json`, `pnpm wikidata`), used for exact matches like Disney+.
+
+**Cleaning** (`scripts/clean-fixture.mjs`): drops the header and profile menu, personalised rows (continue watching, "we think you'll like", watch again, … English and Dutch) and progress bars; keeps `data-uia` and only the `jbv` query parameter. Row titles are `h2`.
+
+**Not seen on a saved page yet:** the "Continue watching" progress bar (`SELECTORS.progress` is a guess), the hover preview and the title detail modal (`readDetail` is not built), search results, watch history, playback.
+
+**From other projects (V2, unverified):** playback via the page's own player state, `netflix.appContext.state.playerApp.getState().videoPlayer.playbackStateBySessionId` → `{videoId, currentTime, duration, paused}` (`videoId` = the same id as `jbv`); needs a script in the page's world.

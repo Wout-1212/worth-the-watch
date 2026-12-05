@@ -20,7 +20,11 @@ if (!input || !/[\\/]raw[\\/]/.test(input)) {
   console.error('Usage: pnpm fixture:clean <path inside a raw/ folder> [output name]');
   process.exit(1);
 }
-const service = /[\\/]disney[\\/]/.test(input) ? 'disney' : 'prime';
+const service = /[\\/]disney[\\/]/.test(input)
+  ? 'disney'
+  : /[\\/]netflix[\\/]/.test(input)
+    ? 'netflix'
+    : 'prime';
 const output = join(
   dirname(dirname(input)),
   outName ? `${outName.replace(/\.html$/, '')}.html` : basename(input),
@@ -29,7 +33,7 @@ const output = join(
 const window = new Window();
 const doc = new window.DOMParser().parseFromString(readFileSync(input, 'utf8'), 'text/html');
 
-const result = service === 'disney' ? cleanDisney(doc) : cleanPrime(doc);
+const result = { disney: cleanDisney, netflix: cleanNetflix, prime: cleanPrime }[service](doc);
 const { content, personal, extra = '', note, summary } = result;
 
 // Shared: remove code, styles and media; strip tracking parameters and tokens.
@@ -38,14 +42,19 @@ for (const el of content.querySelectorAll(
 )) {
   el.remove();
 }
-const KEEP_DATA =
-  service === 'disney' ? /^data-(testid|item-id)$/ : /^data-(card-|testid|automation-id)/;
+const KEEP_DATA = {
+  disney: /^data-(testid|item-id)$/,
+  netflix: /^data-(uia|testid)$/,
+  prime: /^data-(card-|testid|automation-id)/,
+}[service];
 for (const el of [content, ...content.querySelectorAll('*')]) {
   for (const { name, value } of [...el.attributes]) {
     if (name === 'srcset' || name === 'sizes' || name === 'src' || name === 'poster') {
       el.removeAttribute(name);
     } else if (name === 'href') {
-      el.setAttribute('href', value.split(/[?#]/)[0]);
+      // Netflix tiles can carry the title id only as ?jbv=<id>: keep that one parameter.
+      const jbv = service === 'netflix' ? /[?&]jbv=(\d+)/.exec(value)?.[1] : undefined;
+      el.setAttribute('href', value.split(/[?#]/)[0] + (jbv ? `?jbv=${jbv}` : ''));
     } else if (
       /amzn1\.(actor|account|customer)\.|token|session/i.test(value) ||
       (name.startsWith('data-') && !KEEP_DATA.test(name))
@@ -74,10 +83,14 @@ if (leaks.length) {
     for (const leak of leaks) {
       const pattern =
         leak === 'amzn1 account id' ? 'amzn1\\.(actor|account|customer)\\.' : escapeRegExp(leak);
-      const i = html.search(new RegExp(pattern, 'i'));
-      console.error(
-        `- "${leak}": …${html.slice(Math.max(0, i - 80), i + 80).replace(/\s+/g, ' ')}…`,
-      );
+      const found = new RegExp(pattern, 'i').exec(html);
+      const i = found?.index ?? 0;
+      // The match itself is masked (--show-names prints it): the markup around it says
+      // where it is, and a name doesn't need to end up in a chat or a log.
+      const shown = process.argv.includes('--show-names') ? leak : `${leak.length} chars`;
+      const before = html.slice(Math.max(0, i - 120), i);
+      const after = html.slice(i + (found?.[0].length ?? 0), i + 120);
+      console.error(`- …${before}«${shown}»${after}…`.replace(/\s+/g, ' '));
     }
   } else {
     console.error('Run again with --explain to see where (prints locally only).');
@@ -273,6 +286,71 @@ function cleanDisney(doc) {
     note: 'Scripts, header/account menu, personalised rows (continue watching, recommendations), viewing progress and tokens removed.',
     summary: () =>
       `${content.querySelectorAll('a[data-testid="set-item"]').length} title cards, ${personalRows} personal rows removed`,
+  };
+}
+
+// ---------------------------------------------------------------- Netflix
+// Written before a real Netflix page was saved: the selectors are guesses
+// (docs/ADAPTERS.md, "Netflix"). The leak check below is what keeps it safe:
+// if a guess misses a profile name, nothing is written. Check the first real
+// result by eye (and with --explain), then correct the guesses.
+
+function cleanNetflix(doc) {
+  // 1. Personal strings: profile names (account menu, avatar alt texts, profile picker).
+  const personal = new Set();
+  const addName = (text) => {
+    const name = text?.trim();
+    if (name && name.length <= 30) personal.add(name);
+  };
+  for (const el of doc.querySelectorAll('[data-uia*="switch-profile"], [class*="profile-name"]')) {
+    addName(el.textContent);
+  }
+  for (const img of doc.querySelectorAll(
+    '[data-uia*="profile-menu"] img[alt], [class*="profile"] img[alt]',
+  )) {
+    addName(img.getAttribute('alt'));
+  }
+
+  // 2. Keep the main view; drop the header with the account menu and the nav.
+  const content = doc.querySelector('.mainView, [data-uia="main-view"], main') ?? doc.body;
+  for (const el of content.querySelectorAll(
+    'header, nav, [role="navigation"], .pinning-header, [data-uia*="header"], [class*="account-menu"], [class*="profile"], [data-uia*="profile"]',
+  )) {
+    el.remove();
+  }
+
+  // 3. Personalised rows. Netflix puts your profile name in some row titles
+  //    ("Continue Watching for …") and fills others from your history.
+  const PERSONAL_ROW =
+    /continue watching|keep watching|top picks|because you|my list|recently watched|watch it again|episodes you haven|we think you|we denken dat je|opnieuw bekijken|mijn lijst|verder kijken|doorkijken|afleveringen die je|omdat je|picks voor|speciaal voor|voor jou|for you|opnieuw kijken|recent bekeken|je hebt gekeken/i;
+  let personalRows = 0;
+  for (const title of [
+    ...content.querySelectorAll(
+      '[class*="rowTitle"], [data-uia*="row-title"], [data-uia*="rowTitle"], h2',
+    ),
+  ]) {
+    if (!PERSONAL_ROW.test(title.textContent)) continue;
+    const row = title.closest('.lolomoRow, [data-list-context], section, [class*="lolomoRow"]');
+    if (row) {
+      row.remove();
+      personalRows++;
+    }
+  }
+  for (const el of content.querySelectorAll('[class*="continue"], [data-uia*="continue"]')) {
+    el.remove();
+  }
+
+  // 4. Viewing progress on any tile left.
+  for (const el of content.querySelectorAll('[class*="progress"], [data-uia*="progress"]')) {
+    el.remove();
+  }
+
+  return {
+    content,
+    personal,
+    note: 'Scripts, header/account menu, personalised rows (continue watching, top picks, my list), viewing progress and tokens removed.',
+    summary: () =>
+      `${content.querySelectorAll('a[href*="/watch/"], a[href*="jbv="]').length} title links, ${personalRows} personal rows removed`,
   };
 }
 

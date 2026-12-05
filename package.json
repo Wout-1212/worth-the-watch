@@ -23,6 +23,7 @@
     "test:watch": "vitest",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
     "fixture:clean": "node scripts/clean-fixture.mjs",
+    "fixture:take": "node scripts/take-recording.mjs",
     "icons": "node scripts/make-icons.mjs",
     "wikidata": "node scripts/fetch-wikidata.mjs",
     "postinstall": "wxt prepare"
