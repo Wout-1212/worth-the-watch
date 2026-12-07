@@ -96,3 +96,56 @@ test('Netflix: marking a title Watching puts it on the watchlist', async ({
   await expect(badge.locator('.status.watching')).toBeVisible();
   await expect(badge.locator('.listed')).toBeHidden();
 });
+
+test('Netflix: caught up with a series, and the date of its next season', async ({
+  context,
+  extensionId,
+  site,
+  setUp,
+}) => {
+  const html = readFileSync('tests/fixtures/netflix/browse.html', 'utf8') + TILE_CSS;
+  site.set('www.netflix.com/browse', { html });
+  site.set('api.tvmaze.com/schedule/full', {
+    json: [
+      {
+        season: 3,
+        number: 1,
+        airdate: '2099-01-05',
+        _embedded: { show: { externals: { imdb: 'tt7587890' } } },
+      },
+    ],
+  });
+  await setUp();
+
+  const page = await context.newPage();
+  await page.goto('https://www.netflix.com/browse');
+  const badge = page.locator('.wtw-badge-host').filter({ hasText: '7.2' }).first();
+  await expect(badge).toBeAttached();
+  await openCard(page, badge);
+  await clickInCard(page, page.locator('.wtw-card-host button[data-action="watchlist"]'));
+  await expect(badge.locator('.listed')).toBeVisible();
+
+  const list = await context.newPage();
+  await list.goto(`chrome-extension://${extensionId}/watchlist.html`);
+  const rookie = list.locator('ul.all li').filter({ hasText: 'The Rookie' });
+  await rookie.getByRole('button', { name: "I'm caught up" }).click();
+  await expect(rookie).toContainText('Caught up');
+
+  const dates = list.getByRole('checkbox', { name: 'Show release dates' });
+  await dates.check();
+  await expect(rookie).toContainText('Season 3 on 5 January 2099');
+  await expect(list.getByRole('heading', { name: 'New and coming' })).toBeVisible();
+  await dates.uncheck();
+  await expect(rookie).not.toContainText('2099');
+
+  await rookie.getByRole('button', { name: 'Not caught up' }).click();
+  await expect(rookie).toContainText('Watching');
+
+  // Marked Watched without being on the list: a running series joins it, not dimmed.
+  await rookie.getByRole('button', { name: 'Remove' }).click();
+  await openCard(page, badge);
+  await clickInCard(page, page.locator('.wtw-card-host button[data-status="watched"]'));
+  await expect(rookie).toContainText('Caught up');
+  await expect(badge.locator('.listed')).toBeVisible();
+  await expect(page.locator('.wtw-dim')).toHaveCount(0);
+});

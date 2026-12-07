@@ -15,6 +15,7 @@ None of this is sent anywhere. Uninstalling the extension deletes it.
 
 ## What leaves your browser
 
+- **Release dates from TVmaze** (`api.tvmaze.com`), only if you turn them on: the whole upcoming TV schedule is downloaded every few days and searched in your browser. TVmaze sees a download from your internet connection, not which shows you follow.
 - **Downloads from IMDb** (`datasets.imdbws.com`): the first time when you click Download, then automatically once a week (you can set it to monthly or off in the dashboard). IMDb sees a normal file download from your internet connection, nothing more.
 - **Clicking a rating** opens the title's page on imdb.com, like any link.
 

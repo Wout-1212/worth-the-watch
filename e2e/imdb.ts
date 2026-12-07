@@ -28,7 +28,14 @@ const TITLES: Title[] = [
     rating: 7.1,
     seasons: [2],
   },
-  { id: 'tt7587890', name: 'The Rookie', type: 'tvSeries', year: 2018, rating: 7.2 },
+  {
+    id: 'tt7587890',
+    name: 'The Rookie',
+    type: 'tvSeries',
+    year: 2018,
+    rating: 7.2,
+    seasons: [2, 2],
+  },
   // Prime and Disney+ browse tiles, found by title.
   { id: 'tt7661390', name: 'Gangs of London', type: 'tvSeries', year: 2020, rating: 7.3 },
   { id: 'tt0366548', name: 'Happy Feet', type: 'movie', year: 2006, rating: 7.4 },

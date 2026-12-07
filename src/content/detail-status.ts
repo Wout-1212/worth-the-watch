@@ -20,6 +20,8 @@ export const SEASON_SHOWN = 0.8;
 
 export interface DetailDecision {
   status: WatchStatus;
+  /** Series: this season is finished. */
+  seenThrough?: number;
   /** Why, for the dev console. */
   reason: string;
 }
@@ -44,6 +46,7 @@ export function detailStatus(info: DetailInfo, match: MatchedTitle): DetailDecis
 
   const allShownFinished = finished === episodes.length;
   const enoughShown = imdbEpisodes > 0 && episodes.length >= Math.ceil(imdbEpisodes * SEASON_SHOWN);
+  const through = allShownFinished && enoughShown ? { seenThrough: season } : {};
   if (
     match.endYear > 0 &&
     lastSeason > 0 &&
@@ -51,9 +54,10 @@ export function detailStatus(info: DetailInfo, match: MatchedTitle): DetailDecis
     allShownFinished &&
     enoughShown
   ) {
-    return { status: 'watched', reason: `${describe}, last season, series ended ${match.endYear}` };
+    const reason = `${describe}, last season, series ended ${match.endYear}`;
+    return { status: 'watched', ...through, reason };
   }
-  return { status: 'watching', reason: describe };
+  return { status: 'watching', ...through, reason: describe };
 }
 
 /** IMDb's last season with episodes (index 0 = season 1); 0 = unknown. */

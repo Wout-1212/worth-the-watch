@@ -16,7 +16,7 @@ import { IMDB_DATASET } from './imdb';
  * misses the download made by the extension's background worker.)
  */
 
-type Reply = { html: string } | { redirect: string };
+type Reply = { html: string } | { redirect: string } | { json: unknown };
 
 /** Address ("www.netflix.com/browse") -> what the fake site answers. */
 export type Site = Map<string, Reply>;
@@ -50,6 +50,14 @@ export const test = base.extend<Fixtures>({
         res.writeHead(200, { 'content-length': file.length }).end(file);
       } else if (reply && 'redirect' in reply) {
         res.writeHead(302, { location: reply.redirect }).end();
+      } else if (reply && 'json' in reply) {
+        // Like TVmaze, any origin may read it.
+        res
+          .writeHead(200, {
+            'content-type': 'application/json',
+            'access-control-allow-origin': '*',
+          })
+          .end(JSON.stringify(reply.json));
       } else if (reply) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(reply.html);
       } else if (

@@ -54,7 +54,10 @@ describe('badgeView', () => {
     expect(badgeView(rated, options, '', 'watched', true).listed).toBe(false);
     // A watched series stays until IMDb says it ended: new episodes may come.
     const running = { ...rated, match: { ...match, kind: 'series' as const, endYear: 0 } };
-    expect(badgeView(running, options, '', 'watched', true).listed).toBe(true);
+    expect(badgeView(running, options, '', 'watched', true)).toMatchObject({
+      listed: true,
+      dim: false,
+    });
     expect(badgeView(running, options, '', 'not_interested', true).listed).toBe(false);
     const ended = { ...running, match: { ...running.match, endYear: 2019 } };
     expect(badgeView(ended, options, '', 'watched', true).listed).toBe(false);

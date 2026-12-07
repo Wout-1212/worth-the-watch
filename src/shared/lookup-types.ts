@@ -77,6 +77,8 @@ export interface AutoStatusChange extends StatusChange {
   status: WatchStatus;
   /** `progressBar`: "Continue watching" tiles. `history`: the service's watch-history page. */
   source: 'progressBar' | 'history' | 'detailPage';
+  /** Series: the latest season seen all of. */
+  seenThrough?: number;
   /** When it was watched (history import); epoch ms. */
   watchedAt?: number;
   /** The streaming profile it was seen on (lets wrong-profile data be found later). */

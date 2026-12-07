@@ -83,6 +83,14 @@ describe('detailStatus: series', () => {
   });
 });
 
+describe('detailStatus: how far you are', () => {
+  it('notes a season once every episode of it is finished', () => {
+    const running = match({ endYear: 0 });
+    expect(detailStatus(series(2, all(13, 100)), running)?.seenThrough).toBe(2);
+    expect(detailStatus(series(2, [...all(12, 100), 20]), running)?.seenThrough).toBeUndefined();
+  });
+});
+
 describe('detailAllowed', () => {
   const rated = {
     key: 'k',

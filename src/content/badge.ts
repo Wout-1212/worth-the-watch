@@ -153,7 +153,8 @@ export function badgeView(
     href: `${IMDB}/title/${m.tconst}/`,
     status: shown,
     listed,
-    dim: dimWatched && (shown === 'watched' || shown === 'not_interested'),
+    // A watched series that is still running isn't finished with: not dimmed.
+    dim: dimWatched && offWatchlist(shown, m.kind, m.endYear),
   };
 }
 

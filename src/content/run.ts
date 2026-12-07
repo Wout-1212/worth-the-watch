@@ -294,6 +294,7 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
       status: decision.status,
       source: 'detailPage',
       service: adapter.service,
+      ...(decision.seenThrough && { seenThrough: decision.seenThrough }),
       ...(info.serviceId && { serviceId: info.serviceId }),
       ...(profile && { streamingProfile: profile }),
     });

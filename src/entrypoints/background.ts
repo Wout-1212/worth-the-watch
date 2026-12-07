@@ -13,6 +13,7 @@ import {
   REFRESH_SOON_ALARM,
   scheduleSoonCheck,
 } from '@/background/dataset-refresh';
+import { maybeRefreshAirDates, setAirDates } from '@/background/air-dates';
 import { updateActionBadge } from '@/background/action-badge';
 import { onInstall } from '@/background/install';
 import { lookupTiles, previewTitle } from '@/background/lookup';
@@ -42,13 +43,16 @@ export default defineBackground(() => {
   onMessage('status:auto', ({ data }) => applyAutoStatuses(data));
   onMessage('watchlist:get', ({ data }) => getTileListed(data));
   onMessage('watchlist:set', ({ data }) => setTileListed(data));
+  onMessage('airdates:set', ({ data }) => setAirDates(data));
   onMessage('match:preview', ({ data }) => previewTitle(data));
   onMessage('match:set', ({ data }) => saveMatchFix(data));
   onMessage('match:clear', ({ data }) => clearMatchFix(data));
 
   // The weekly automatic update: an alarm checks every few hours whether it's due.
   browser.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === REFRESH_ALARM || alarm.name === REFRESH_SOON_ALARM) void maybeRefresh();
+    if (alarm.name !== REFRESH_ALARM && alarm.name !== REFRESH_SOON_ALARM) return;
+    void maybeRefresh();
+    void maybeRefreshAirDates();
   });
 
   browser.runtime.onInstalled.addListener(({ reason }) => {

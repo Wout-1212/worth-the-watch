@@ -33,6 +33,8 @@ interface ProtocolMap {
   /** Which of these IMDb ids are on the active profile's watchlist. */
   'watchlist:get'(tconsts: string[]): string[];
   'watchlist:set'(change: WatchlistChange): void;
+  /** Turn TVmaze release dates on (downloads them) or off; answers whether it worked. */
+  'airdates:set'(on: boolean): boolean;
   /** The title an IMDb id points to (in the local data), to preview a match fix. */
   'match:preview'(tconst: string): MatchedTitle | null;
   'match:set'(fix: MatchFixRequest): void;

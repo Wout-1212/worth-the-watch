@@ -49,7 +49,7 @@ export function createStatusStore({
   // "tconst:status" already detected on this page: the same status once, but
   // a title may still move on (Watching on season 1, Watched on the last season).
   const reported = new Set<string>();
-  const reportKey = (c: AutoStatusChange) => `${c.tconst}:${c.status}`;
+  const reportKey = (c: AutoStatusChange) => `${c.tconst}:${c.status}:${c.seenThrough ?? ''}`;
   let detections: AutoStatusChange[] = [];
   let detectTimer: ReturnType<typeof setTimeout> | undefined;
 

@@ -28,6 +28,8 @@ export interface WatchedRecord {
   watchedAt: number;
   updatedAt: number;
   source: StatusSource;
+  /** Series: the latest season you've seen all of. Not indexed (no schema change). */
+  seenThrough?: number;
   /** Automatic statuses: the streaming profile they came from. Not indexed (no schema change). */
   streamingProfile?: string;
 }
@@ -180,6 +182,7 @@ export async function setStatus(
       updatedAt: now,
       source,
       ...(streamingProfile && { streamingProfile }),
+      ...(existing?.seenThrough && { seenThrough: existing.seenThrough }),
     });
     return true;
   });
@@ -282,7 +285,41 @@ export async function removeFromWatchlist(
   await userDb.watchlist.bulkDelete(tconsts.map((t) => keyOf(profileId, t)));
 }
 
-/** Every profile's Watching titles. */
-export async function getWatching(): Promise<WatchedRecord[]> {
-  return userDb.watched.filter((r) => r.status === 'watching').toArray();
+/** Every profile's titles with this status. */
+export async function getByStatus(status: WatchStatus): Promise<WatchedRecord[]> {
+  return userDb.watched.filter((r) => r.status === status).toArray();
+}
+
+/**
+ * Record how far you are in a series that has a status. Detected seasons only
+ * move forward; `exact` (your own click) also lowers or, with `null`, forgets.
+ */
+export async function setSeenThrough(
+  profileId: string,
+  tconst: string,
+  season: number | null,
+  { exact = false }: { exact?: boolean } = {},
+): Promise<boolean> {
+  const key = keyOf(profileId, tconst);
+  return userDb.transaction('rw', userDb.watched, async () => {
+    const record = await userDb.watched.get(key);
+    if (!record || record.status === 'not_interested') return false;
+    const before = record.seenThrough ?? 0;
+    if (!exact && (season ?? 0) <= before) return false;
+    if ((season ?? 0) === before) return false;
+    const next: WatchedRecord = { ...record };
+    if (season) next.seenThrough = season;
+    else delete next.seenThrough;
+    await userDb.watched.put(next);
+    return true;
+  });
+}
+
+/** The status records of these titles (those that have one). */
+export async function getWatchedRecords(
+  profileId: string,
+  tconsts: readonly string[],
+): Promise<WatchedRecord[]> {
+  const records = await userDb.watched.bulkGet(tconsts.map((t) => keyOf(profileId, t)));
+  return records.flatMap((r) => (r ? [r] : []));
 }

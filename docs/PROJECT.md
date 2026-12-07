@@ -117,6 +117,7 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 `PRIVACY.md` must state precisely what *does* leave the browser:
 
 - Download of IMDb datasets from `datasets.imdbws.com`: the first time when the user clicks it, after that automatically once a week (2026-11-28; can be set to monthly or off).
+- Release dates from `api.tvmaze.com`, only when the user turns them on (2026-12-07): the whole upcoming schedule, never a request per show.
 - Clicking a badge opens IMDb (normal navigation).
 - Any future optional integration (Trakt) — opt-in only, documented when added.
 
@@ -166,7 +167,7 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 | Feature | Value | Notes |
 |---|---|---|
 | Season/episode progress, last-watched date, resume info | Medium | Builds on the V1 statuses |
-| **Personal watchlist** | High | Title, year, rating, votes, service where found, date added, status. **Built 2026-12-07** (own page, IMDb CSV import, no sync to IMDb; watched films and ended series are hidden, not deleted; a watched series that is still running stays; a title that becomes Watching is added by itself) |
+| **Personal watchlist** | High | Title, year, rating, votes, service where found, date added, status. **Built 2026-12-07** (own page, IMDb CSV import, no sync to IMDb; watched films and ended series are hidden, not deleted; a watched series that is still running stays; a title that becomes Watching is added by itself). "Caught up" / "New season" and optional TVmaze release dates (`/schedule/full`, matched locally, off by default) built the same day |
 | Automatic watched tracking (`<video>` progress + `navigator.mediaSession`) | High | V2, only after manual tracking is proven |
 | **Opt-in Rotten Tomatoes + Metacritic** | Medium | Only route is OMDb with the user's own key (1,000/day, CC BY-NC). Looked up by `tconst`, hover card only, cached ~30 days (§15.1) |
 | TMDB score / MDBList | Low | Evaluate after OMDb option; TMDB needs attribution, MDBList terms unverified |
@@ -990,6 +991,7 @@ Checked on 2026-11-22 against the providers' own pages where possible (marked *u
 | **Rotten Tomatoes** | — | **No public API** (licensed via Fandango, enterprise pricing) | — | Scraping not allowed | Only via OMDb/MDBList |
 | **Metacritic** | — | **No public API** | — | — | Only via OMDb/MDBList |
 | **Letterboxd** | — | API **by request only**, effectively closed | — | — | No Letterboxd scores. User's own data export can still be *imported* (see 15.2) |
+| **TVmaze** (`api.tvmaze.com/schedule/full`) | Air dates of upcoming episodes, with IMDb ids for about half of the shows | Free, no key, CORS open (no permission needed) | ~2 MB compressed, cached 24 h. CC BY-SA: credit on the watchlist page. Full schedule only, matched locally; no per-show requests. **Used since 2026-12-07, opt-in** |
 
 ### 15.2 Matching and watched-history sources
 

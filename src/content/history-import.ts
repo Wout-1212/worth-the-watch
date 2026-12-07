@@ -153,6 +153,8 @@ export interface SeriesSummary {
    * starts left out of the import.
    */
   tried: boolean;
+  /** The latest season seen all of; 0 = none. */
+  seenThrough: number;
 }
 
 /**
@@ -184,10 +186,13 @@ export function seriesOf(plan: ImportPlan): SeriesSummary[] {
     }
     let seasonsTotal = 0;
     let seasonsSeen = 0;
+    let seenThrough = 0;
     seasons.forEach((episodes, i) => {
       if (!episodes) return; // IMDb lists a season without episodes: ignore it
       seasonsTotal++;
-      if ((seen.get(i + 1)?.size ?? 0) >= Math.ceil(episodes * SEASON_SEEN)) seasonsSeen++;
+      if ((seen.get(i + 1)?.size ?? 0) < Math.ceil(episodes * SEASON_SEEN)) return;
+      seasonsSeen++;
+      seenThrough = i + 1;
     });
     const played = new Set(
       group.flatMap(({ entry }) => entry.episodeIds.map((id) => `${entry.season ?? ''}:${id}`)),
@@ -201,6 +206,7 @@ export function seriesOf(plan: ImportPlan): SeriesSummary[] {
       endYear,
       seasonsTotal,
       seasonsSeen,
+      seenThrough,
       done: endYear > 0 && seasonsTotal > 0 && seasonsSeen === seasonsTotal,
     });
   }
@@ -221,6 +227,7 @@ export function importChanges(
   finished: ReadonlySet<string>,
   streamingProfile?: string,
 ): AutoStatusChange[] {
+  const through = new Map(seriesOf(plan).map((s) => [s.tconst, s.seenThrough]));
   // Two history entries can match the same IMDb title (two seasons): one change, earliest date.
   const byTconst = new Map<string, AutoStatusChange>();
   for (const { entry, tconst } of plan.matched) {
@@ -238,6 +245,7 @@ export function importChanges(
       status,
       source: 'history',
       service,
+      ...(through.get(tconst) && { seenThrough: through.get(tconst) }),
       ...(entry.serviceId && { serviceId: entry.serviceId }),
       ...(entry.watchedAt && { watchedAt: entry.watchedAt }),
       ...(streamingProfile && { streamingProfile }),

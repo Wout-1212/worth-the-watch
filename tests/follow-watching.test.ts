@@ -5,7 +5,14 @@ import { followWatching, listCurrentlyWatching } from '@/background/follow-watch
 import { addToWatchlist, getListed, getWatchlist, setStatus, userDb } from '@/db/user';
 
 vi.mock('@/background/lookup', () => ({
-  previewTitle: async (tconst: string) => ({ tconst, title: 'A show', year: 2020, kind: 'series' }),
+  // tt3 is a film, tt4 a series that has ended; the rest are running series.
+  previewTitle: async (tconst: string) => ({
+    tconst,
+    title: 'A show',
+    year: 2020,
+    kind: tconst === 'tt3' ? 'movie' : 'series',
+    endYear: tconst === 'tt4' ? 2021 : 0,
+  }),
 }));
 
 const change = { tconst: 'tt1', service: 'netflix' as const };
@@ -22,6 +29,14 @@ describe('the watchlist follows Watching', () => {
     expect(await getWatchlist('me')).toMatchObject([{ title: 'A show', source: 'watching' }]);
     await followWatching('me', [{ ...change, status: 'watched' }]);
     expect(await getListed('me', ['tt1'])).toEqual(['tt1']);
+  });
+
+  it('adds a watched series that is still running, not a film or an ended series', async () => {
+    await followWatching(
+      'me',
+      ['tt1', 'tt3', 'tt4'].map((tconst) => ({ ...change, tconst, status: 'watched' as const })),
+    );
+    expect(await getListed('me', ['tt1', 'tt3', 'tt4'])).toEqual(['tt1']);
   });
 
   it('takes back only what the status added when the status is cleared', async () => {
@@ -41,6 +56,9 @@ describe('the watchlist follows Watching', () => {
     await setStatus('me', 'tt3', 'watched', { source: 'history', service: 'netflix' });
     await listCurrentlyWatching();
     expect((await getWatchlist('me')).map((r) => r.tconst)).toEqual(['tt1']);
+    await setStatus('me', 'tt5', 'watched', { source: 'history' }); // after the round
+    await listCurrentlyWatching();
+    expect(await getListed('me', ['tt5'])).toEqual([]);
     await userDb.watchlist.clear(); // removed by hand
     await listCurrentlyWatching();
     expect(await getWatchlist('me')).toEqual([]);

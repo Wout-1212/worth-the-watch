@@ -110,13 +110,19 @@ export async function collectTitles(
  * Episodes per season for the given series (the kept ones), from IMDb's
  * episodes file. Episodes without a season number and specials (season 0)
  * are ignored; a series with absurd season numbers gets no data at all.
+ *
+ * IMDb lists announced seasons too. Nobody can have rated their episodes, so
+ * seasons at the end without any rated episode are left off, as long as an
+ * earlier season has one (a barely known show keeps everything).
  */
 export async function collectEpisodes(
   batches: AsyncIterable<string[]>,
   seriesIds: ReadonlySet<number>,
+  rated: ReadonlyMap<number, unknown> = new Map(),
 ): Promise<{ seasons: Map<number, number[]>; stats: CollectStats }> {
   const seasons = new Map<number, number[]>();
   const unusable = new Set<number>();
+  const lastRated = new Map<number, number>(); // series -> its latest season out
   let linesRead = 0;
   for await (const lines of batches) {
     for (const line of lines) {
@@ -133,8 +139,16 @@ export async function collectEpisodes(
       if (!counts) seasons.set(row.parentId, (counts = []));
       while (counts.length < row.season) counts.push(0);
       counts[row.season - 1]!++;
+      const episode = Number(line.slice(2, line.indexOf('\t')));
+      if (rated.has(episode) && row.season > (lastRated.get(row.parentId) ?? 0)) {
+        lastRated.set(row.parentId, row.season);
+      }
     }
   }
   for (const id of unusable) seasons.delete(id);
+  for (const [id, last] of lastRated) {
+    const counts = seasons.get(id);
+    if (counts) counts.length = last;
+  }
   return { seasons, stats: { linesRead, kept: seasons.size } };
 }

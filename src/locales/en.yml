@@ -92,7 +92,18 @@ watchlistTypeSeries: Series
 watchlistService: Found on
 watchlistServiceAll: Anywhere
 watchlistShowDone: Show finished and not interested
-watchlistStillRunning: still running
+watchlistCaughtUp: Caught up
+watchlistNewSeason: New season
+watchlistNextSeason: 'Season $1 on $2'
+watchlistCatchUp: I'm caught up
+watchlistNotCaughtUp: Not caught up
+watchlistNewsHeading: New and coming
+watchlistDatesHeading: Release dates
+watchlistDatesHint: Shows when the next season of a series on your list starts, and when a new one is out. Downloads TVmaze's whole upcoming schedule (about 2 MB, every few days) and looks through it in your browser, so TVmaze doesn't learn what you watch. Dates are for the original release.
+watchlistDatesToggle: Show release dates
+watchlistDatesLoading: Downloading the schedule…
+watchlistDatesFailed: TVmaze couldn't be reached. Try again later.
+watchlistDatesCredit: Release dates by TVmaze (CC BY-SA)
 watchlistNoRating: No rating
 watchlistOpenOn: 'Open on $1'
 watchlistRemove: Remove

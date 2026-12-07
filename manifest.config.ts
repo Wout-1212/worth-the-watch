@@ -44,8 +44,9 @@ export function manifestFor({ mode }: { mode: string }): UserManifest {
       // The weekly automatic IMDb data update (no install warning).
       'alarms',
     ],
-    // The only host contacted: IMDb's dataset files. Required, because the
-    // host sends no CORS headers (docs/PROJECT.md §7.4).
+    // IMDb's dataset files. Required, because the host sends no CORS headers
+    // (docs/PROJECT.md §7.4). The optional release dates (api.tvmaze.com) need
+    // no entry here: TVmaze allows any origin.
     host_permissions: ['https://datasets.imdbws.com/*'],
     // The watch-history hook runs inside the Prime page, so the page must be
     // allowed to load it (src/entrypoints/prime-history-hook.ts).

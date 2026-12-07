@@ -31,7 +31,6 @@ export async function buildDataset(options: {
     await download(IMDB_FILES.basics, 'titles', onProgress, signal),
     ratings,
   );
-  ratings.clear(); // free ~50 MB before building chunks
 
   if (episodes) {
     const seriesIds = new Set(
@@ -40,6 +39,7 @@ export async function buildDataset(options: {
     const { seasons } = await collectEpisodes(
       await download(IMDB_FILES.episodes, 'episodes', onProgress, signal),
       seriesIds,
+      ratings,
     );
     for (const title of titles) {
       const counts = seasons.get(title.id);
@@ -47,6 +47,7 @@ export async function buildDataset(options: {
     }
   }
 
+  ratings.clear(); // free ~50 MB before building chunks
   signal.throwIfAborted();
   onProgress({ phase: 'indexing', done: 0, total: 1 });
   const titleChunks = buildTitleChunks(titles);

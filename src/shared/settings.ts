@@ -24,10 +24,14 @@ export interface Settings {
   dimWatched: boolean;
   /** Automatic IMDb data update; `manual` = only the "Update now" button. */
   refresh: RefreshInterval;
+  /** Release dates from TVmaze for the watchlist. Off until the user asks. */
+  airDates: boolean;
 }
 
 /** Version 1: before the automatic refresh. */
-type SettingsV1 = Omit<Settings, 'refresh'>;
+type SettingsV1 = Omit<Settings, 'refresh' | 'airDates'>;
+/** Version 2: before release dates. */
+type SettingsV2 = Omit<Settings, 'airDates'>;
 
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'ratingsAndTracking',
@@ -35,13 +39,16 @@ export const DEFAULT_SETTINGS: Settings = {
   minVotes: 100,
   dimWatched: true,
   refresh: 'weekly',
+  airDates: false,
 };
 
 export const settings = storage.defineItem<Settings>('local:settings', {
   fallback: DEFAULT_SETTINGS,
-  version: 2,
+  version: 3,
   migrations: {
     // 2 (2026-11-28): automatic weekly refresh, on by default.
-    2: (old: SettingsV1): Settings => ({ ...old, refresh: 'weekly' }),
+    2: (old: SettingsV1): SettingsV2 => ({ ...old, refresh: 'weekly' }),
+    // 3 (2026-12-07): optional release dates.
+    3: (old: SettingsV2): Settings => ({ ...old, airDates: false }),
   },
 });

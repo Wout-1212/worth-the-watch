@@ -6,13 +6,19 @@ import { kindOf } from '@/dataset/model';
 import { findTitle } from '@/db/imdb';
 import {
   addToWatchlist,
-  getStatuses,
+  getWatchedRecords,
   getWatchlist,
   removeFromWatchlist,
+  setSeenThrough,
+  setStatus,
   type WatchlistRecord,
 } from '@/db/user';
+import { useSettings } from '@/composables/useSettings';
+import { airSchedule } from '@/shared/air-schedule';
 import { UI_LOCALE } from '@/shared/locale';
 import type { StreamingService, WatchStatus } from '@/shared/lookup-types';
+import { sendMessage } from '@/shared/messaging';
+import { airedSeason, isoDay, seriesProgress, type SeriesProgress } from '@/shared/series-progress';
 import { activeProfile, watchedRevision } from '@/shared/user-state';
 import { offWatchlist } from '@/shared/watchlist-rule';
 import { readImdbExport } from '@/watchlist/imdb-export';
@@ -32,8 +38,12 @@ interface Row {
   status: WatchStatus | undefined;
   /** Not wanted, or watched with nothing more to come. */
   done: boolean;
-  /** A watched series that is still running. */
-  waiting: boolean;
+  /** Series: caught up, a new season, or one with a date. */
+  progress: SeriesProgress;
+  /** The latest season that is out (0 = unknown); what "I'm caught up" records. */
+  aired: number;
+  /** A running series you can mark as caught up. */
+  canCatchUp: boolean;
 }
 
 const SERVICE_NAMES: Record<StreamingService, string> = {
@@ -75,23 +85,43 @@ const shown = computed(() =>
 async function load(): Promise<void> {
   const profile = await activeProfile.getValue();
   const items = await getWatchlist(profile);
-  const statuses = await getStatuses(
+  const records = await getWatchedRecords(
     profile,
     items.map((i) => i.tconst),
   );
+  const watched = new Map(records.map((r) => [r.tconst, r]));
+  const schedule = (await airSchedule.getValue())?.shows ?? {};
+  const today = isoDay();
   rows.value = await Promise.all(
     items.map(async (item): Promise<Row> => {
       const entry = await findTitle(tconstToId(item.tconst));
-      const status = statuses[item.tconst];
+      const record = watched.get(item.tconst);
+      const status = record?.status;
       const kind = entry ? kindOf(entry.typeCode) : item.kind;
       const done = offWatchlist(status, kind, entry?.endYear ?? 0);
+      const facts = {
+        seasons: entry?.seasons ?? [],
+        endYear: entry?.endYear ?? 0,
+        schedule: schedule[item.tconst] ?? [],
+        today,
+      };
+      const series = kind === 'series';
+      const progress: SeriesProgress = series
+        ? seriesProgress(facts, {
+            ...(status && { status }),
+            ...(record?.seenThrough && { seenThrough: record.seenThrough }),
+          })
+        : { label: null, next: null };
+      const aired = series ? airedSeason(facts) : 0;
       return {
         item,
         rating: entry ? entry.rating10 / 10 : 0,
         votes: entry?.votes ?? 0,
         status,
         done,
-        waiting: status === 'watched' && !done,
+        progress,
+        aired,
+        canCatchUp: !done && aired > 0 && !facts.endYear && progress.label !== 'caughtUp',
       };
     }),
   );
@@ -106,6 +136,62 @@ async function changed(): Promise<void> {
 async function remove(tconsts: string[]): Promise<void> {
   await removeFromWatchlist(await activeProfile.getValue(), tconsts);
   await changed();
+}
+
+async function catchUp(row: Row): Promise<void> {
+  const profile = await activeProfile.getValue();
+  const { tconst } = row.item;
+  if (!row.status) await setStatus(profile, tconst, 'watching', { source: 'manual' });
+  await setSeenThrough(profile, tconst, row.aired, { exact: true });
+  await changed();
+}
+
+async function notCaughtUp(row: Row): Promise<void> {
+  const profile = await activeProfile.getValue();
+  // Marked Watched also says "everything": back to Watching, a season short.
+  if (row.status === 'watched') {
+    await setStatus(profile, row.item.tconst, 'watching', { source: 'manual' });
+  }
+  await setSeenThrough(profile, row.item.tconst, null, { exact: true });
+  await changed();
+}
+
+/** Shows with something new, soonest date first. */
+const news = computed(() =>
+  rows.value
+    .filter((row) => !row.done && (row.progress.label === 'newSeason' || row.progress.next))
+    .sort((a, b) => (a.progress.next?.date ?? '').localeCompare(b.progress.next?.date ?? '')),
+);
+
+const day = (date: string) =>
+  new Date(`${date}T00:00`).toLocaleDateString(UI_LOCALE, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+const nextLine = ({ next }: SeriesProgress) =>
+  next ? i18n.t('watchlistNextSeason', [String(next.season), day(next.date)]) : '';
+const statusLine = (row: Row) => {
+  if (row.progress.label === 'newSeason') return i18n.t('watchlistNewSeason');
+  if (row.progress.label === 'caughtUp') return i18n.t('watchlistCaughtUp');
+  return row.status ? STATUS_LABEL[row.status]() : '';
+};
+
+const { settings } = useSettings();
+const loadingDates = ref(false);
+const datesFailed = ref(false);
+
+async function onDatesChange(event: Event): Promise<void> {
+  const box = event.target as HTMLInputElement;
+  loadingDates.value = true;
+  datesFailed.value = false;
+  const ok = await sendMessage('airdates:set', box.checked);
+  loadingDates.value = false;
+  if (!ok) {
+    datesFailed.value = true;
+    box.checked = false;
+  }
+  await load();
 }
 
 async function onFile(event: Event): Promise<void> {
@@ -186,13 +272,27 @@ onUnmounted(() => unwatch?.());
           {{ i18n.t('watchlistShowDone') }}
         </label>
       </div>
+      <section v-if="news.length" class="card news">
+        <h2>{{ i18n.t('watchlistNewsHeading') }}</h2>
+        <ul>
+          <li v-for="row in news" :key="row.item.key">
+            <span class="title">{{ row.item.title }}</span>
+            <span>{{
+              row.progress.label === 'newSeason'
+                ? i18n.t('watchlistNewSeason')
+                : nextLine(row.progress)
+            }}</span>
+          </li>
+        </ul>
+      </section>
+
       <p class="muted">
         {{ i18n.t('watchlistCount', [String(shown.length), String(open.length)]) }}
       </p>
 
       <section class="card">
         <p v-if="!shown.length" class="muted">{{ i18n.t('watchlistNoMatches') }}</p>
-        <ul v-else>
+        <ul v-else class="all">
           <li v-for="row in shown" :key="row.item.key">
             <span class="rating">
               <template v-if="row.rating">
@@ -211,8 +311,8 @@ onUnmounted(() => unwatch?.());
               <span class="muted">
                 {{ row.item.year || '' }}
                 · {{ i18n.t(row.item.kind === 'series' ? 'cardSeries' : 'cardMovie') }}
-                <template v-if="row.status"> · {{ STATUS_LABEL[row.status]() }}</template>
-                <template v-if="row.waiting"> · {{ i18n.t('watchlistStillRunning') }}</template>
+                <template v-if="statusLine(row)"> · {{ statusLine(row) }}</template>
+                <template v-if="row.progress.next"> · {{ nextLine(row.progress) }}</template>
               </span>
             </span>
             <a
@@ -225,6 +325,17 @@ onUnmounted(() => unwatch?.());
             <span v-else-if="row.item.service" class="muted">
               {{ SERVICE_NAMES[row.item.service] }}
             </span>
+            <button v-if="row.canCatchUp" type="button" class="secondary" @click="catchUp(row)">
+              {{ i18n.t('watchlistCatchUp') }}
+            </button>
+            <button
+              v-else-if="row.progress.label === 'caughtUp'"
+              type="button"
+              class="secondary"
+              @click="notCaughtUp(row)"
+            >
+              {{ i18n.t('watchlistNotCaughtUp') }}
+            </button>
             <button type="button" class="secondary" @click="remove([row.item.tconst])">
               {{ i18n.t('watchlistRemove') }}
             </button>
@@ -232,6 +343,29 @@ onUnmounted(() => unwatch?.());
         </ul>
       </section>
     </template>
+
+    <section class="card">
+      <h2>{{ i18n.t('watchlistDatesHeading') }}</h2>
+      <p class="muted">{{ i18n.t('watchlistDatesHint') }}</p>
+      <p>
+        <label>
+          <input
+            type="checkbox"
+            :checked="settings.airDates"
+            :disabled="loadingDates"
+            @change="onDatesChange"
+          />
+          {{ i18n.t('watchlistDatesToggle') }}
+        </label>
+      </p>
+      <p v-if="loadingDates" class="muted">{{ i18n.t('watchlistDatesLoading') }}</p>
+      <p v-if="datesFailed" role="alert">{{ i18n.t('watchlistDatesFailed') }}</p>
+      <p class="muted">
+        <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer">{{
+          i18n.t('watchlistDatesCredit')
+        }}</a>
+      </p>
+    </section>
 
     <section class="card">
       <h2>{{ i18n.t('watchlistImportHeading') }}</h2>
@@ -335,6 +469,10 @@ a {
   flex: 1;
   display: flex;
   flex-direction: column;
+}
+
+.news li {
+  justify-content: space-between;
 }
 
 .muted {

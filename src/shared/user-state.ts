@@ -62,3 +62,9 @@ export const watchingListed = storage.defineItem<boolean>('local:watchingListed'
   fallback: false,
   version: 1,
 });
+
+/** The same, later, for watched series that are still running. */
+export const caughtUpListed = storage.defineItem<boolean>('local:caughtUpListed', {
+  fallback: false,
+  version: 1,
+});

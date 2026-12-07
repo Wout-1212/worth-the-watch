@@ -24,6 +24,7 @@ describe('settings', () => {
       minVotes: 500,
       dimWatched: false,
       refresh: 'weekly',
+      airDates: false,
     });
   });
 

@@ -436,6 +436,14 @@ describe('seriesOf: has a series been watched completely?', () => {
     expect(s).toMatchObject({ seasonsSeen: 2, done: false });
   });
 
+  it('records the latest season you saw all of', () => {
+    const running = plan('Reacher', [season('R', 1, 8), season('R', 2, 3)], 0, [8, 8]);
+    expect(seriesOf(running)[0]!.seenThrough).toBe(1);
+    expect(importChanges(running, 'prime', new Set())[0]!.seenThrough).toBe(1);
+    const started = plan('Reacher', [season('R', 1, 2)], 0, [8]);
+    expect(importChanges(started, 'prime', new Set())[0]).not.toHaveProperty('seenThrough');
+  });
+
   it('is not done when a season is missing or mostly unwatched', () => {
     const missing = seriesOf(plan('Office', [season('O', 1, 6)], 2013, [6, 22]))[0]!;
     expect(missing).toMatchObject({ seasonsTotal: 2, seasonsSeen: 1, done: false });
