@@ -3,7 +3,7 @@
 IMDb ratings + watched status on Netflix, Prime Video and Disney+ tiles.
 Free, local-first, no account.
 
-> **Status:** first version (0.3.0). Ratings and the hover card work on all three services; Netflix is the newest and counts as beta. Watched tracking is still being tested.
+> **Status:** early version (0.4.0). Ratings and the hover card work on all three services; Netflix is the newest and counts as beta. Watched tracking is still being tested.
 
 ## What it does
 
