@@ -115,6 +115,9 @@ function open(url: string): void {
     <section v-if="info && !building" class="card done">
       <h2>3. {{ i18n.t('welcomeDoneHeading') }}</h2>
       <p>
+        <button type="button" @click="open('https://www.netflix.com/')">
+          {{ i18n.t('welcomeOpenNetflix') }}
+        </button>
         <button type="button" @click="open('https://www.primevideo.com/')">
           {{ i18n.t('welcomeOpenPrime') }}
         </button>

@@ -29,6 +29,15 @@ export const matchesRevision = storage.defineItem<number>('local:matchesRevision
   version: 1,
 });
 
+/**
+ * Titles (IMDb ids) you unticked in a watch-history import, so the next import
+ * doesn't offer them as ticked again.
+ */
+export const historyLeftOut = storage.defineItem<string[]>('local:historyLeftOut', {
+  fallback: [],
+  version: 1,
+});
+
 export interface OwnProfile {
   /** The profile's name as the site shows it (local only, never sent anywhere). */
   name: string;

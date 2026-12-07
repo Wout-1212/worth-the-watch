@@ -10,20 +10,26 @@ import type { HistoryEntry, HistorySource } from './types';
  *     <a data-uia="viewing-activity-page+list-item+description+title-link"
  *        href="…/title/<id>">Narcos: Seizoen 1: "La Catedral"</a>
  *
- * The link's id is the *show's* id for every episode, the same id Wikidata
- * stores (P1874), so matching is exact. The page shows 20 or so rows; the
- * "Show more" button adds more. (The CSV Netflix offers has the same row text
- * but no id; the parser below is shared so it can be imported later.)
+ * The link's id is that of the thing played. For a film that is the id Wikidata
+ * stores (P1874), so matching is exact. For a series it is the *episode's* id
+ * (checked on a full history, 2026-12-07: one show, dozens of ids), which says
+ * nothing about the show: series are grouped and matched by name.
+ *
+ * The page shows 20 or so rows; the "Show more" button adds more. "Download all" gives the
+ * same history as a file at once (netflix-csv.ts).
  */
 
-const PAGE = /\/viewingactivity\b/i;
+/** `/viewingactivity` now redirects to `/settings/viewed` (seen 2026-12-07). */
+const PAGE = /\/(viewingactivity|settings\/viewed)\b/i;
 const ROW = '[data-uia="viewing-activity-page+list-item"]';
 const TITLE_LINK = 'a[data-uia="viewing-activity-page+list-item+description+title-link"]';
 const SHOW_MORE = '[data-uia="viewing-activity-page+show-more-btn"]';
 
 /** "Season 2", "Seizoen 2", "Deel 2", "Boek 3" … (Netflix's names for a block of episodes). */
 const SEASON_MARKER =
-  /^(.*?):\s*(?:(?:seizoen|season|saison|staffel|temporada|stagione|series|serie|deel|part|boek|book|volume|hoofdstuk|chapter)\s*(\d+)|mini-?serie|limited series)$/i;
+  /^(.*?):\s*(?:(?:seizoen|season|saison|staffel|temporada|stagione|series|serie|deel|part|boek|book|volume)\s*(\d+)|mini-?serie|limited series)$/i;
+/** A chapter is part of the episode's name, not a season ("Stranger Things: Hoofdstuk 8"). */
+const CHAPTER = /:\s*(?:hoofdstuk|chapter)\s*\d+$/i;
 /** `Show: Season 1: "Episode"` or `Show: "Episode"`: everything before the quoted episode name. */
 const WITH_EPISODE = /^(.*?):\s*["“„](.+?)["”]$/s;
 
@@ -48,8 +54,9 @@ export function parseNetflixRow(text: string): ParsedRow | null {
   if (!withEpisode) return raw ? { title: raw, type: 'movie' } : null; // no episode name: a film
 
   const [, head = '', episode = ''] = withEpisode;
-  const marker = SEASON_MARKER.exec(head);
-  const title = (marker ? marker[1]! : head).trim();
+  const show = head.replace(CHAPTER, '');
+  const marker = SEASON_MARKER.exec(show);
+  const title = (marker ? marker[1]! : show).trim();
   if (!title) return null;
   // A limited series has no number: it is season 1.
   const season = marker ? Number(marker[2] ?? 1) : undefined;
@@ -89,17 +96,39 @@ interface Row {
   date?: string;
 }
 
-/** Fold rows (episodes, repeats) into one entry per film, and one per season of a series. */
+export interface DatedRow {
+  parsed: ParsedRow;
+  /** The row as Netflix wrote it. */
+  text: string;
+  watchedAt?: number;
+  /** The id the row links to. */
+  id?: string;
+}
+
 export function entriesFromRows(rows: Row[]): HistoryEntry[] {
   const order = dateOrder(rows.flatMap((r) => (r.date ? [r.date] : [])));
+  return entriesFromParsed(
+    rows.flatMap((row) => {
+      const parsed = parseNetflixRow(row.text);
+      if (!parsed) return [];
+      const watchedAt = row.date ? parseNetflixDate(row.date, order) : undefined;
+      return [{ parsed, text: row.text, watchedAt, ...(row.id && { id: row.id }) }];
+    }),
+  );
+}
+
+/** Fold rows (episodes, repeats) into one entry per film, and one per season of a series. */
+export function entriesFromParsed(rows: DatedRow[]): HistoryEntry[] {
   const byKey = new Map<string, HistoryEntry>();
   for (const row of rows) {
-    const parsed = parseNetflixRow(row.text);
-    if (!parsed) continue;
-    const base = row.id ?? parsed.title.toLowerCase();
+    const { parsed, watchedAt } = row;
+    // An episode's id is not the show's: only a film keeps it.
+    const id = parsed.type === 'movie' ? row.id : undefined;
+    const base = id ?? parsed.title.toLowerCase();
+    // Netflix often leaves the season off season 1 ("The Big Bang Theory: "Pilot"").
+    const season = parsed.type === 'series' ? (parsed.season ?? 1) : undefined;
     // A series is one entry per season, so the import can tell which seasons are seen.
-    const key = parsed.type === 'series' ? `${base}:s${parsed.season ?? 0}` : base;
-    const watchedAt = row.date ? parseNetflixDate(row.date, order) : undefined;
+    const key = season === undefined ? base : `${base}:s${season}`;
 
     let entry = byKey.get(key);
     if (!entry) {
@@ -110,8 +139,8 @@ export function entriesFromRows(rows: Row[]): HistoryEntry[] {
         altTitles: [],
         type: parsed.type,
         episodeIds: [],
-        ...(parsed.season !== undefined && { season: parsed.season }),
-        ...(row.id && { serviceId: row.id }),
+        ...(season !== undefined && { season }),
+        ...(id && { serviceId: id }),
       };
       byKey.set(key, entry);
     }
@@ -138,9 +167,9 @@ export function readViewingActivity(doc: Document): HistoryEntry[] {
 export const netflixHistory: HistorySource = {
   matches: (url) => url.hostname === 'www.netflix.com' && PAGE.test(url.pathname),
   read: readViewingActivity,
-  hasMore: (doc) => {
-    const button = doc.querySelector<HTMLButtonElement>(SHOW_MORE);
-    return button !== null && !button.disabled;
-  },
+  stableIds: true,
+  // A disabled button may only mean "still loading": keep going while it is
+  // there. At the real end, the import's idle timeout stops the loading.
+  hasMore: (doc) => doc.querySelector(SHOW_MORE) !== null,
   loadMore: (doc) => doc.querySelector<HTMLElement>(SHOW_MORE)?.click(),
 };

@@ -98,6 +98,13 @@ describe('planImport + importChanges', () => {
     expect(changes[0]!.watchedAt).toBe(200);
   });
 
+  it('gives no status on a shortened name, unless you fixed the match yourself', () => {
+    const loose: HistoryEntry = { ...entry('a', 'movie'), looseName: true };
+    expect(planImport([loose], [rated('a', 'tt1')]).uncertain).toEqual([loose]);
+    const fixed = { ...rated('a', 'tt1'), fixed: true } as TileLookup;
+    expect(planImport([loose], [fixed]).matched).toHaveLength(1);
+  });
+
   it('notices when the IMDb data is missing', () => {
     expect(planImport([entry('a', 'movie')], [{ key: 'a', state: 'noData' }]).noData).toBe(true);
   });
@@ -141,6 +148,70 @@ describe('startHistoryImport (panel)', () => {
   const click = (label: string) =>
     [...root().querySelectorAll('button')].find((b) => b.textContent?.startsWith(label))!.click();
   const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it('leaves out series with one episode, and remembers what you untick', async () => {
+    const entries = [
+      entry('film', 'movie'),
+      { ...entry('tried', 'series'), season: 1, episodeIds: ['pilot'] },
+    ];
+    let stored: string[] = [];
+    const save = vi.fn(async (changes: AutoStatusChange[]) => changes.length);
+    const start = () =>
+      startHistoryImport({
+        doc: document,
+        source: source(entries),
+        service: 'netflix',
+        lookup: async (qs) => qs.map((q) => rated(q.key, `tt-${q.key}`)),
+        save,
+        t,
+        injectHook: false,
+        loadLeftOut: async () => stored,
+        saveLeftOut: async (ids) => void (stored = ids),
+      });
+    const box = (id: string) =>
+      root().querySelector<HTMLInputElement>(`input[data-tconst="${id}"]`)!;
+
+    panel = start();
+    click('historyCheck');
+    await flush();
+    expect(box('tt-film').checked).toBe(true);
+    expect(box('tt-tried').checked).toBe(false);
+
+    // Tick the series after all, untick the film.
+    box('tt-tried').click();
+    box('tt-film').click();
+    click('historyImport');
+    await flush();
+    expect(save).toHaveBeenCalledWith([expect.objectContaining({ tconst: 'tt-tried' })]);
+    expect(stored).toEqual(['tt-film']);
+
+    panel.stop();
+    panel = start();
+    click('historyCheck');
+    await flush();
+    expect(box('tt-film').checked).toBe(false);
+  });
+
+  it('finds a list the site draws after the panel opened', async () => {
+    const entries: HistoryEntry[] = [];
+    let more = false;
+    panel = startHistoryImport({
+      doc: document,
+      source: { ...source(entries), hasMore: () => more },
+      service: 'netflix',
+      lookup: async () => [],
+      save: async () => 0,
+      t,
+      injectHook: false,
+    });
+    expect(text()).toContain('historyNothing()');
+
+    entries.push(entry('film', 'movie'));
+    more = true;
+    document.body.append(document.createElement('ul'));
+    await vi.waitFor(() => expect(text()).toContain('historyFound(1)'));
+    expect(text()).toContain('historyLoadAll()');
+  });
 
   it('checks matches, shows the plan and imports only after a click', async () => {
     const lookup = vi.fn(async (qs: TileQuery[]) =>
@@ -189,7 +260,7 @@ describe('startHistoryImport (panel)', () => {
     await flush();
     expect(text()).toContain('historyRecognised(3,1,2)');
 
-    const box = root().querySelector<HTMLInputElement>('input[data-tconst="tt-a"]')!;
+    const box = root().querySelector<HTMLInputElement>('input[data-finished="tt-a"]')!;
     box.click();
     expect(text()).toContain('historyRecognised(3,2,1)');
 
@@ -431,7 +502,7 @@ describe('startHistoryImport: finished series', () => {
     });
     const root = () => document.querySelector('.wtw-panel-host')!.shadowRoot!;
     const box = (tconst: string) =>
-      root().querySelector<HTMLInputElement>(`input[data-tconst="${tconst}"]`)!;
+      root().querySelector<HTMLInputElement>(`input[data-finished="${tconst}"]`)!;
     const click = (label: string) =>
       [...root().querySelectorAll('button')].find((b) => b.textContent?.startsWith(label))!.click();
     const flush = () => new Promise((r) => setTimeout(r, 0));

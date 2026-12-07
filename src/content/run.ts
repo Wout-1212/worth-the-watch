@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, settings, type Settings } from '@/shared/settings';
 import type { TileLookup } from '@/shared/lookup-types';
 import { claimProfile, profileGuard, type ProfileGuardState } from '@/shared/own-profile';
 import {
+  historyLeftOut,
   matchesRevision,
   ownStreamingProfiles,
   watchedRevision,
@@ -179,6 +180,8 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
         lookup: (queries) => sendMessage('tiles:lookup', queries),
         save: (changes) => sendMessage('status:auto', changes),
         t,
+        loadLeftOut: () => historyLeftOut.getValue(),
+        saveLeftOut: (tconsts) => historyLeftOut.setValue(tconsts),
         profile: () => ({
           state: guardState(),
           current: currentProfile(),

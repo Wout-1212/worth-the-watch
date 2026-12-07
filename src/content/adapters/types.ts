@@ -1,3 +1,4 @@
+import type { TileLookup, TileQuery } from '@/shared/lookup-types';
 /**
  * The contract every streaming-service adapter implements. Adapters are the
  * only place with site-specific code (docs/PROJECT.md §10); everything else
@@ -104,6 +105,11 @@ export interface HistoryEntry {
   title: string;
   altTitles: string[];
   type: 'movie' | 'series';
+  /**
+   * IMDb doesn't know this name as a whole, so a match can only come from a
+   * shortened spelling: never enough for a status.
+   */
+  looseName?: true;
   /** Season number, when the title says ("Reacher - Season 2"). */
   season?: number;
   /**
@@ -122,6 +128,16 @@ export interface HistorySource {
   matches(url: URL): boolean;
   /** The entries present in the page now. */
   read(doc: Document): HistoryEntry[];
+  /** The entries' service ids identify the title: send them, for exact matches. */
+  stableIds?: boolean;
+  /**
+   * The service's own history download, if it has one: the entries in that file
+   * (none when it isn't such a file).
+   */
+  readFile?(
+    text: string,
+    lookup: (queries: TileQuery[]) => Promise<TileLookup[]>,
+  ): Promise<HistoryEntry[]>;
   /**
    * Optional script to run in the page itself (web-accessible), for history
    * the page loads later; it posts window messages that `hookMessage` reads.

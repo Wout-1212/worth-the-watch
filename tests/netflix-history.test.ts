@@ -14,6 +14,14 @@ const row = (id: string, date: string, text: string) =>
   `<div data-uia="viewing-activity-page+list-item"><span>${date}</span><a data-uia="viewing-activity-page+list-item+description+title-link" href="https://www.netflix.com/title/${id}">${text}</a></div>`;
 
 describe('parseNetflixRow', () => {
+  it('does not read a chapter number as a season', () => {
+    expect(parseNetflixRow('Stranger Things: Hoofdstuk 8: "The Upside Down"')).toEqual({
+      title: 'Stranger Things',
+      type: 'series',
+      episode: 'The Upside Down',
+    });
+  });
+
   it('reads show, season and episode', () => {
     expect(parseNetflixRow('Narcos: Seizoen 1: "La Catedral"')).toEqual({
       title: 'Narcos',
@@ -65,18 +73,21 @@ describe('dates', () => {
 
 describe('Netflix viewing activity page', () => {
   const page = doc(
-    row('1', '5/12/26', 'Narcos: Seizoen 1: "La Catedral"') +
-      row('1', '3/12/26', 'Narcos: Seizoen 1: "Explosivos"') +
-      row('1', '3/12/26', 'Narcos: Seizoen 1: "Explosivos"') +
-      row('1', '1/12/26', 'Narcos: Seizoen 2: "Free at Last"') +
+    // Every episode links to its own id, as on the real page.
+    row('11', '5/12/26', 'Narcos: Seizoen 1: "La Catedral"') +
+      row('12', '3/12/26', 'Narcos: Seizoen 1: "Explosivos"') +
+      row('12', '3/12/26', 'Narcos: Seizoen 1: "Explosivos"') +
+      row('13', '1/12/26', 'Narcos: Seizoen 2: "Free at Last"') +
       row('2', '2/12/26', 'Superman'),
   );
 
   it('folds episodes into one entry per season and keeps films apart', () => {
     const entries = readViewingActivity(page);
-    expect(entries.map((e) => e.key)).toEqual(['1:s1', '1:s2', '2']);
+    expect(entries.map((e) => e.key)).toEqual(['narcos:s1', 'narcos:s2', '2']);
     const s1 = entries[0]!;
-    expect(s1).toMatchObject({ type: 'series', season: 1, serviceId: '1', title: 'Narcos' });
+    expect(s1).toMatchObject({ type: 'series', season: 1, title: 'Narcos' });
+    expect(s1.serviceId).toBeUndefined(); // an episode id says nothing about the show
+    expect(entries[2]!.serviceId).toBe('2'); // a film's id does
     expect(s1.episodeIds.sort()).toEqual(['Explosivos', 'La Catedral']); // the repeat counts once
     expect(new Date(s1.watchedAt!).getDate()).toBe(3); // earliest day
     expect(entries[2]).toMatchObject({ type: 'movie', episodeIds: [] });
@@ -84,6 +95,7 @@ describe('Netflix viewing activity page', () => {
 
   it('only matches the viewing activity page, and offers "show more" while it is there', () => {
     expect(netflixHistory.matches(new URL('https://www.netflix.com/viewingactivity'))).toBe(true);
+    expect(netflixHistory.matches(new URL('https://www.netflix.com/settings/viewed'))).toBe(true);
     expect(netflixHistory.matches(new URL('https://www.netflix.com/browse'))).toBe(false);
     expect(netflixHistory.hasMore(page)).toBe(false);
     const more = doc('<button data-uia="viewing-activity-page+show-more-btn">More</button>');
@@ -92,6 +104,15 @@ describe('Netflix viewing activity page', () => {
     more.querySelector('button')!.addEventListener('click', () => (clicked = true));
     netflixHistory.loadMore(more);
     expect(clicked).toBe(true);
+  });
+
+  it('counts episodes without a season marker as season 1', () => {
+    const entries = entriesFromRows([
+      { id: '1', text: 'The Big Bang Theory: "Pilot"' },
+      { id: '1', text: 'The Big Bang Theory: Seizoen 1: "The Tangerine Factor"' },
+    ]);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ season: 1, episodeIds: ['Pilot', 'The Tangerine Factor'] });
   });
 
   it('falls back to the title when a row has no id', () => {
