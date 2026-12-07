@@ -1,6 +1,7 @@
 .output/
 .wxt/
 coverage/
+test-results/
 pnpm-lock.yaml
 prototype/
 

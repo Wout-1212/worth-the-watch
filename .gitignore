@@ -23,6 +23,8 @@ pnpm-debug.log*
 
 # Test / coverage
 coverage/
+test-results/
+playwright-report/
 
 # OS / editor
 .DS_Store

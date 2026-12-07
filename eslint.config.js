@@ -8,7 +8,14 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig(
   {
-    ignores: ['.output/**', '.wxt/**', 'coverage/**', 'node_modules/**', 'prototype/**'],
+    ignores: [
+      '.output/**',
+      '.wxt/**',
+      'coverage/**',
+      'test-results/**',
+      'node_modules/**',
+      'prototype/**',
+    ],
   },
   js.configs.recommended,
   tseslint.configs.recommended,
@@ -33,6 +40,12 @@ export default defineConfig(
     languageOptions: {
       globals: { ...globals.node },
     },
+  },
+  {
+    // Playwright runs these in Node; its fixtures take `({}, use)`.
+    files: ['e2e/**'],
+    languageOptions: { globals: { ...globals.node } },
+    rules: { 'no-empty-pattern': 'off', 'no-unsanitized/property': 'off' },
   },
   // Must stay last: turns off style rules that Prettier handles.
   prettier,

@@ -1,9 +1,9 @@
 # Installing Worth The Watch
 
-Worth The Watch shows IMDb ratings and your watched status on Prime Video and Disney+. It isn't in a web store yet, so you install it by hand. It takes two minutes.
+Worth The Watch shows IMDb ratings and your watched status on Netflix, Prime Video and Disney+. It isn't in a web store yet, so you install it by hand. It takes two minutes.
 
 **Works in:** Chrome, Opera / Opera GX, Edge, Brave and Vivaldi, recent versions (Chromium 111 or newer); not Firefox or Safari, not on phones.
-**Streaming:** Prime Video (`www.primevideo.com`) and Disney+ (`www.disneyplus.com`). Netflix comes later.
+**Streaming:** Netflix (`www.netflix.com`, beta), Prime Video (`www.primevideo.com`) and Disney+ (`www.disneyplus.com`).
 
 ## Install
 
@@ -18,7 +18,7 @@ Worth The Watch shows IMDb ratings and your watched status on Prime Video and Di
 5. A **welcome page** opens. Pick what you want (ratings only, or ratings and watched tracking) and click **Download**. The IMDb data is about 300 MB; it takes a minute or two.
 6. **Pin the icon** (the dark square with the yellow star) to your toolbar: click the puzzle piece (in Opera GX the cube icon) next to the address bar, then the pin.
 
-Open Prime Video and the ratings appear on the tiles. Hover a rating for details and to mark what you've watched.
+Open one of the three sites (reload it if it was already open) and the ratings appear on the tiles. Hover a rating for details and to mark what you've watched.
 
 Your browser may show a note about developer-mode extensions now and then. That's normal for extensions installed this way.
 
@@ -31,7 +31,7 @@ When you get a new ZIP: unzip it **over the same folder** (replace the files), t
 - Everything stays in your browser. Nothing about what you watch is sent anywhere. Details: [PRIVACY.md](PRIVACY.md).
 - The IMDb data updates itself once a week (settings in the dashboard: click the icon, then **Open dashboard**).
 - Sharing a computer? Give each person their own browser profile; each one gets its own data.
-- Your watched history from Prime: open Prime Video → Account & settings → **Watch history**; a panel offers to import it.
+- Your watched history: on Netflix open Account → your profile → **Viewing activity**, on Prime Video Account & settings → **Watch history**. A panel offers to import it. Untick what you only tried. Long Netflix history? Click **Download all** at the bottom of that page and give the panel that file: it takes seconds.
 
 ## Something wrong?
 

@@ -3,14 +3,14 @@
 IMDb ratings + watched status on Netflix, Prime Video and Disney+ tiles.
 Free, local-first, no account.
 
-> **Status:** V1.0 in progress on Prime Video: ratings, hover card and manual statuses work. Next come viewer profiles and onboarding, then Disney+, then Netflix.
+> **Status:** first version (0.3.0). Ratings and the hover card work on all three services; Netflix is the newest and counts as beta. Watched tracking is still being tested.
 
 ## What it does
 
 > Sharing a computer? Give each person their own browser profile: each one gets its own Worth The Watch data. Within one browser, automatic tracking only counts on *your* streaming profile.
 
-- Shows the IMDb rating and vote count on every browse tile of **Prime Video and Disney+** (Netflix later), with `IMDb ?` when a match is uncertain. Click the badge to open IMDb.
-- Hover the badge for details (title, year, type, runtime, genres, votes) and to mark the title **Watching / Watched / Not interested**. Statuses also fill in by themselves: from "Continue watching", from Prime's watch history, and from the progress a title's detail page shows (series episodes, films). Watched and Not interested tiles are dimmed. Statuses are kept per viewer profile (managing profiles comes next).
+- Shows the IMDb rating and vote count on every browse tile of **Netflix, Prime Video and Disney+**, with `IMDb ?` when a match is uncertain. Click the badge to open IMDb.
+- Hover the badge for details (title, year, type, runtime, genres, votes) and to mark the title **Watching / Watched / Not interested**. Statuses also fill in by themselves: from "Continue watching", from the Netflix and Prime watch history (you choose what is imported; Netflix's history file works too), and from the progress a title's detail page shows (series episodes, films). Watched and Not interested tiles are dimmed. Statuses are kept per viewer profile (managing profiles comes next).
 - Keeps your data in your browser. No account, no analytics. IMDb's public data is downloaded from IMDb into your browser when you ask for it, then updates itself once a week in the background (or monthly, or never: your choice in the dashboard).
 
 Full project brief, research, scope and roadmap: [`docs/PROJECT.md`](docs/PROJECT.md)
@@ -33,7 +33,7 @@ pnpm dev         # dev build in .output/chrome-mv3-dev, rebuilds on save
 
 1. Go to `opera://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and select `.output/chrome-mv3-dev`.
-3. Open Prime Video (or Netflix): the page console logs `[Worth The Watch] prime: loaded…`.
+3. Open Prime Video (or Netflix): the page console logs `[Worth The Watch] prime: watching for tiles…`.
 
 Chrome: same steps via `chrome://extensions`. WXT doesn't auto-launch a browser (`webExt.disabled` in `wxt.config.ts`).
 
@@ -52,7 +52,14 @@ Chrome: same steps via `chrome://extensions`. WXT doesn't auto-launch a browser 
 | `pnpm lint` | ESLint |
 | `pnpm format` / `format:check` | Prettier |
 | `pnpm test` / `test:watch` | Vitest |
-| `pnpm check` | Everything CI runs, except the build |
+| `pnpm e2e` | Build, then browser tests of the real extension (`e2e/`, Playwright) |
+| `pnpm check` | Type check, lint, format, unit tests |
+
+## Browser tests
+
+Vitest checks the pieces in a simulated page; `pnpm e2e` loads the production build into a real Chromium and checks that they work together (injection, timing, background, storage). Every web address resolves to a local server with saved or made-up pages and made-up IMDb data, so no account is needed and nothing goes online. First time: `pnpm exec playwright install chromium`.
+
+They can't notice a streaming site changing its pages: after changing an adapter, still try the real site.
 
 ## Repo layout
 
@@ -64,7 +71,7 @@ worth-the-watch/
 │  ├─ shared/               # code used everywhere (settings, later: messaging, normalisation)
 │  ├─ composables/          # Vue composables
 │  ├─ assets/               # shared CSS
-│  └─ locales/              # en.yml, nl.yml (UI follows the browser language)
+│  └─ locales/              # en.yml (English only for now)
 ├─ tests/                   # Vitest
 ├─ docs/PROJECT.md          # brief, research, scope, architecture, roadmap
 ├─ prototype/               # throwaway loader test, not part of the build
