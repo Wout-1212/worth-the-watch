@@ -1,3 +1,4 @@
+import { getDatasetInfo } from '@/db/imdb';
 import {
   addToWatchlist,
   getByStatus,
@@ -65,16 +66,11 @@ export async function followWatching(profile: string, changes: StatusChange[]): 
   }
 }
 
-/** Add the titles that already had `status`; false when the IMDb data is missing for some. */
-async function addExisting(status: 'watching' | 'watched'): Promise<boolean> {
-  let complete = true;
+/** Add the titles that already had `status`. One that isn't in the IMDb data is skipped. */
+async function addExisting(status: 'watching' | 'watched'): Promise<void> {
   for (const r of await getByStatus(status)) {
     const title = await previewTitle(r.tconst);
-    if (!title) {
-      complete = false;
-      continue;
-    }
-    if (!follows(status, title)) continue;
+    if (!title || !follows(status, title)) continue;
     const change = {
       tconst: r.tconst,
       service: r.service as StreamingService,
@@ -82,21 +78,23 @@ async function addExisting(status: 'watching' | 'watched'): Promise<boolean> {
     };
     await addToWatchlist(r.profileId, [item(change, title, r.updatedAt)]);
   }
-  return complete;
 }
 
 /**
  * Once each: what had a status before the watchlist followed along. Two flags,
  * so what you removed after the first round doesn't come back with the second.
+ * Without IMDb data (not downloaded yet) it waits for a later start.
  */
 export async function listCurrentlyWatching(): Promise<boolean> {
+  if (!(await getDatasetInfo())) return false;
   let added = false;
   for (const [flag, status] of [
     [watchingListed, 'watching'],
     [caughtUpListed, 'watched'],
   ] as const) {
     if (await flag.getValue()) continue;
-    if (await addExisting(status)) await flag.setValue(true);
+    await addExisting(status);
+    await flag.setValue(true);
     added = true;
   }
   return added;

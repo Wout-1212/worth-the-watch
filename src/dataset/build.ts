@@ -40,6 +40,7 @@ export async function buildDataset(options: {
       await download(IMDB_FILES.episodes, 'episodes', onProgress, signal),
       seriesIds,
       ratings,
+      new Set(titles.filter((t) => t.endYear > 0).map((t) => t.id)),
     );
     for (const title of titles) {
       const counts = seasons.get(title.id);

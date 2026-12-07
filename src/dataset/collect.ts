@@ -113,12 +113,14 @@ export async function collectTitles(
  *
  * IMDb lists announced seasons too. Nobody can have rated their episodes, so
  * seasons at the end without any rated episode are left off, as long as an
- * earlier season has one (a barely known show keeps everything).
+ * earlier season has one (a barely known show keeps everything). Not for a
+ * series that has ended: it has nothing left to announce.
  */
 export async function collectEpisodes(
   batches: AsyncIterable<string[]>,
   seriesIds: ReadonlySet<number>,
   rated: ReadonlyMap<number, unknown> = new Map(),
+  ended: ReadonlySet<number> = new Set(),
 ): Promise<{ seasons: Map<number, number[]>; stats: CollectStats }> {
   const seasons = new Map<number, number[]>();
   const unusable = new Set<number>();
@@ -147,7 +149,7 @@ export async function collectEpisodes(
   }
   for (const id of unusable) seasons.delete(id);
   for (const [id, last] of lastRated) {
-    const counts = seasons.get(id);
+    const counts = ended.has(id) ? undefined : seasons.get(id);
     if (counts) counts.length = last;
   }
   return { seasons, stats: { linesRead, kept: seasons.size } };

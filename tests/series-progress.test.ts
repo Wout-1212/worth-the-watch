@@ -134,5 +134,7 @@ describe('collectEpisodes', () => {
     expect(rated.seasons.get(1)).toEqual([1, 1]);
     const unknown = await collectEpisodes(rows(...episodes), series, new Map());
     expect(unknown.seasons.get(1)).toEqual([1, 1, 1]);
+    const over = await collectEpisodes(rows(...episodes), series, new Map([[12, 1]]), series);
+    expect(over.seasons.get(1)).toEqual([1, 1, 1]);
   });
 });

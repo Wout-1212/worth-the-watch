@@ -4,15 +4,21 @@ import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { followWatching, listCurrentlyWatching } from '@/background/follow-watching';
 import { addToWatchlist, getListed, getWatchlist, setStatus, userDb } from '@/db/user';
 
+vi.mock('@/db/imdb', () => ({ getDatasetInfo: async () => ({ builtAt: 1 }) }));
+
 vi.mock('@/background/lookup', () => ({
   // tt3 is a film, tt4 a series that has ended; the rest are running series.
-  previewTitle: async (tconst: string) => ({
-    tconst,
-    title: 'A show',
-    year: 2020,
-    kind: tconst === 'tt3' ? 'movie' : 'series',
-    endYear: tconst === 'tt4' ? 2021 : 0,
-  }),
+  // tt9 isn't in the IMDb data.
+  previewTitle: async (tconst: string) =>
+    tconst === 'tt9'
+      ? null
+      : {
+          tconst,
+          title: 'A show',
+          year: 2020,
+          kind: tconst === 'tt3' ? 'movie' : 'series',
+          endYear: tconst === 'tt4' ? 2021 : 0,
+        },
 }));
 
 const change = { tconst: 'tt1', service: 'netflix' as const };
@@ -52,6 +58,7 @@ describe('the watchlist follows Watching', () => {
   });
 
   it('adds the titles you were already watching, once', async () => {
+    await setStatus('me', 'tt9', 'watching', { source: 'history' }); // must not cause a rerun
     await setStatus('me', 'tt1', 'watching', { source: 'history', service: 'netflix' });
     await setStatus('me', 'tt3', 'watched', { source: 'history', service: 'netflix' });
     await listCurrentlyWatching();
