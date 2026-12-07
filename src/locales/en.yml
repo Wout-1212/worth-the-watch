@@ -91,7 +91,8 @@ watchlistTypeMovie: Movies
 watchlistTypeSeries: Series
 watchlistService: Found on
 watchlistServiceAll: Anywhere
-watchlistShowSeen: Show watched and not interested
+watchlistShowDone: Show finished and not interested
+watchlistStillRunning: still running
 watchlistNoRating: No rating
 watchlistOpenOn: 'Open on $1'
 watchlistRemove: Remove

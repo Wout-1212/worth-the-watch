@@ -55,6 +55,8 @@ export interface StatusChange {
   status: WatchStatus | null;
   service: StreamingService;
   serviceId?: string;
+  /** The title's page on that service, when it's known. */
+  url?: string;
 }
 
 /** Put a title on the watchlist (`on`), or take it off. */

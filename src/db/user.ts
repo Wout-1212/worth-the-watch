@@ -65,7 +65,8 @@ export interface WatchlistRecord {
   year: number;
   kind: 'movie' | 'series';
   addedAt: number;
-  source: 'manual' | 'imdbCsv';
+  /** `watching`: it came along with a Watching status. */
+  source: 'manual' | 'imdbCsv' | 'watching';
   /** Where you found it, with the title's page there. */
   service?: StreamingService;
   serviceId?: string;
@@ -279,4 +280,9 @@ export async function removeFromWatchlist(
   tconsts: readonly string[],
 ): Promise<void> {
   await userDb.watchlist.bulkDelete(tconsts.map((t) => keyOf(profileId, t)));
+}
+
+/** Every profile's Watching titles. */
+export async function getWatching(): Promise<WatchedRecord[]> {
+  return userDb.watched.filter((r) => r.status === 'watching').toArray();
 }

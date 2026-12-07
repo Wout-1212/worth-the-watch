@@ -2,6 +2,7 @@ import { i18n } from '#i18n';
 import { ensureDefaultProfile, getStatuses, setStatus } from '@/db/user';
 import type { AutoStatusChange, StatusChange, WatchStatus } from '@/shared/lookup-types';
 import { activeProfile, watchedRevision } from '@/shared/user-state';
+import { followWatching } from './follow-watching';
 
 /**
  * Status messages from the content scripts. The background picks the active
@@ -20,12 +21,15 @@ export async function getTileStatuses(tconsts: string[]): Promise<Record<string,
 }
 
 export async function setTileStatus(change: StatusChange): Promise<void> {
-  const changed = await setStatus(await profileId(), change.tconst, change.status, {
+  const profile = await profileId();
+  const changed = await setStatus(profile, change.tconst, change.status, {
     source: 'manual',
     service: change.service,
     ...(change.serviceId && { serviceId: change.serviceId }),
   });
-  if (changed) await bumpRevision();
+  if (!changed) return;
+  await followWatching(profile, [change]);
+  await bumpRevision();
 }
 
 /**
@@ -35,7 +39,7 @@ export async function setTileStatus(change: StatusChange): Promise<void> {
  */
 export async function applyAutoStatuses(changes: AutoStatusChange[]): Promise<number> {
   const profile = await profileId();
-  let changed = 0;
+  const done: AutoStatusChange[] = [];
   for (const c of changes) {
     const applied = await setStatus(profile, c.tconst, c.status, {
       source: c.source,
@@ -44,10 +48,12 @@ export async function applyAutoStatuses(changes: AutoStatusChange[]): Promise<nu
       ...(c.watchedAt && { watchedAt: c.watchedAt }),
       ...(c.streamingProfile && { streamingProfile: c.streamingProfile }),
     });
-    if (applied) changed++;
+    if (applied) done.push(c);
   }
-  if (changed) await bumpRevision();
-  return changed;
+  if (!done.length) return 0;
+  await followWatching(profile, done);
+  await bumpRevision();
+  return done.length;
 }
 
 export async function bumpRevision(): Promise<void> {

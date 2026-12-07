@@ -17,7 +17,13 @@ import { updateActionBadge } from '@/background/action-badge';
 import { onInstall } from '@/background/install';
 import { lookupTiles, previewTitle } from '@/background/lookup';
 import { clearMatchFix, saveMatchFix } from '@/background/match-fixes';
-import { applyAutoStatuses, getTileStatuses, setTileStatus } from '@/background/watched';
+import {
+  applyAutoStatuses,
+  bumpRevision,
+  getTileStatuses,
+  setTileStatus,
+} from '@/background/watched';
+import { listCurrentlyWatching } from '@/background/follow-watching';
 import { getTileListed, setTileListed } from '@/background/watchlist';
 import { datasetStatus } from '@/shared/dataset-status';
 import { onMessage } from '@/shared/messaging';
@@ -60,5 +66,6 @@ export default defineBackground(() => {
   onMessage('dataset:changed', () => updateActionBadge());
 
   void recoverInterruptedBuild().then(() => updateActionBadge());
+  void listCurrentlyWatching().then((added) => (added ? bumpRevision() : undefined));
   void ensureRefreshAlarm();
 });

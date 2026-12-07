@@ -118,7 +118,9 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
         shouldDetectProgress(badgeOptions.tracking, guardState(), result, tile)
       ) {
         const profile = currentProfile();
+        const url = adapter.titleUrl?.(tile);
         statuses.detected({
+          ...(url && { url }),
           tconst: result.match.tconst,
           status: 'watching',
           source: 'progressBar',

@@ -474,6 +474,7 @@ export function startHoverCard({
         status: statusOf(tconst) === status ? null : status,
         service: ctx.service,
         ...(ctx.serviceId && { serviceId: ctx.serviceId }),
+        ...(ctx.url && { url: ctx.url }),
       }).catch((err: unknown) => console.warn('[Worth The Watch] saving the status failed', err));
     }
   }

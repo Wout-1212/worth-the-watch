@@ -1,4 +1,5 @@
 import type { MatchedTitle, TileLookup, WatchStatus } from '@/shared/lookup-types';
+import { offWatchlist } from '@/shared/watchlist-rule';
 import type { BadgePosition } from './adapters/types';
 import { BADGE_HOST_CLASS, DIM_CLASS, OWN_CLASSES } from './own-nodes';
 
@@ -133,8 +134,7 @@ export function badgeView(
   }
   const low = m.votes < minVotes;
   const shown = tracking && status ? status : null;
-  // Once watched (or not wanted), it's no longer something to watch.
-  const listed = tracking && onList && shown !== 'watched' && shown !== 'not_interested';
+  const listed = tracking && onList && !offWatchlist(shown, m.kind, m.endYear);
   const tooltip = t(low ? 'badgeTooltipLowVotes' : 'badgeTooltipRated', [
     m.title,
     year,

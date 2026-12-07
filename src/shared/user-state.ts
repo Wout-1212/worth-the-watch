@@ -56,3 +56,9 @@ export const ownStreamingProfiles = storage.defineItem<OwnProfiles>('local:ownSt
   fallback: {},
   version: 1,
 });
+
+/** Whether the titles you were already watching have been put on the watchlist. */
+export const watchingListed = storage.defineItem<boolean>('local:watchingListed', {
+  fallback: false,
+  version: 1,
+});

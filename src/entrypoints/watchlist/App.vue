@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { i18n } from '#i18n';
 import { tconstToId } from '@/dataset/imdb-files';
+import { kindOf } from '@/dataset/model';
 import { findTitle } from '@/db/imdb';
 import {
   addToWatchlist,
@@ -13,6 +14,7 @@ import {
 import { UI_LOCALE } from '@/shared/locale';
 import type { StreamingService, WatchStatus } from '@/shared/lookup-types';
 import { activeProfile, watchedRevision } from '@/shared/user-state';
+import { offWatchlist } from '@/shared/watchlist-rule';
 import { readImdbExport } from '@/watchlist/imdb-export';
 
 /**
@@ -28,6 +30,10 @@ interface Row {
   rating: number;
   votes: number;
   status: WatchStatus | undefined;
+  /** Not wanted, or watched with nothing more to come. */
+  done: boolean;
+  /** A watched series that is still running. */
+  waiting: boolean;
 }
 
 const SERVICE_NAMES: Record<StreamingService, string> = {
@@ -46,18 +52,17 @@ const loaded = ref(false);
 const sort = ref<'rating' | 'added' | 'title'>('rating');
 const type = ref<'' | 'movie' | 'series'>('');
 const service = ref<'' | StreamingService>('');
-const showSeen = ref(false);
+const showDone = ref(false);
 const message = ref('');
 const imported = ref<string[]>([]);
 const file = ref<HTMLInputElement>();
 
-const seen = (row: Row) => row.status === 'watched' || row.status === 'not_interested';
-/** Still to watch: what the popup counts too. */
-const open = computed(() => rows.value.filter((row) => !seen(row)));
+/** Still on the list: what the popup counts too. */
+const open = computed(() => rows.value.filter((row) => !row.done));
 
 const shown = computed(() =>
   rows.value
-    .filter((row) => showSeen.value || !seen(row))
+    .filter((row) => showDone.value || !row.done)
     .filter((row) => !type.value || row.item.kind === type.value)
     .filter((row) => !service.value || row.item.service === service.value)
     .sort((a, b) => {
@@ -77,11 +82,16 @@ async function load(): Promise<void> {
   rows.value = await Promise.all(
     items.map(async (item): Promise<Row> => {
       const entry = await findTitle(tconstToId(item.tconst));
+      const status = statuses[item.tconst];
+      const kind = entry ? kindOf(entry.typeCode) : item.kind;
+      const done = offWatchlist(status, kind, entry?.endYear ?? 0);
       return {
         item,
         rating: entry ? entry.rating10 / 10 : 0,
         votes: entry?.votes ?? 0,
-        status: statuses[item.tconst],
+        status,
+        done,
+        waiting: status === 'watched' && !done,
       };
     }),
   );
@@ -172,8 +182,8 @@ onUnmounted(() => unwatch?.());
           </select>
         </label>
         <label class="check">
-          <input v-model="showSeen" type="checkbox" />
-          {{ i18n.t('watchlistShowSeen') }}
+          <input v-model="showDone" type="checkbox" />
+          {{ i18n.t('watchlistShowDone') }}
         </label>
       </div>
       <p class="muted">
@@ -202,6 +212,7 @@ onUnmounted(() => unwatch?.());
                 {{ row.item.year || '' }}
                 · {{ i18n.t(row.item.kind === 'series' ? 'cardSeries' : 'cardMovie') }}
                 <template v-if="row.status"> · {{ STATUS_LABEL[row.status]() }}</template>
+                <template v-if="row.waiting"> · {{ i18n.t('watchlistStillRunning') }}</template>
               </span>
             </span>
             <a
@@ -211,6 +222,9 @@ onUnmounted(() => unwatch?.());
               rel="noreferrer"
               >{{ i18n.t('watchlistOpenOn', [SERVICE_NAMES[row.item.service]]) }}</a
             >
+            <span v-else-if="row.item.service" class="muted">
+              {{ SERVICE_NAMES[row.item.service] }}
+            </span>
             <button type="button" class="secondary" @click="remove([row.item.tconst])">
               {{ i18n.t('watchlistRemove') }}
             </button>

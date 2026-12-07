@@ -5,10 +5,13 @@ import { i18n } from '#i18n';
 import { useDataset } from '@/composables/useDataset';
 import { UI_LOCALE } from '@/shared/locale';
 import { useSettings } from '@/composables/useSettings';
+import { tconstToId } from '@/dataset/imdb-files';
+import { findTitle } from '@/db/imdb';
 import { countByStatus, getStatuses, getWatchlist } from '@/db/user';
 import { buildLabel } from '@/shared/build-info';
 import { relativeTime } from '@/shared/relative-time';
 import { activeProfile } from '@/shared/user-state';
+import { offWatchlist } from '@/shared/watchlist-rule';
 
 const { settings } = useSettings();
 const build = buildLabel();
@@ -21,9 +24,20 @@ const toWatch = ref(0);
 onMounted(async () => {
   const profile = await activeProfile.getValue();
   counts.value = await countByStatus(profile);
-  const ids = (await getWatchlist(profile)).map((item) => item.tconst);
-  const statuses = await getStatuses(profile, ids);
-  toWatch.value = ids.filter((id) => (statuses[id] ?? 'watching') === 'watching').length;
+  const items = await getWatchlist(profile);
+  const statuses = await getStatuses(
+    profile,
+    items.map((item) => item.tconst),
+  );
+  const done = await Promise.all(
+    items.map(async ({ tconst, kind }) => {
+      const status = statuses[tconst];
+      // Only a watched title needs the IMDb data: has the series ended?
+      const entry = status === 'watched' ? await findTitle(tconstToId(tconst)) : null;
+      return offWatchlist(status, kind, entry?.endYear ?? 0);
+    }),
+  );
+  toWatch.value = done.filter((d) => !d).length;
 });
 
 function openWatchlist(): void {
