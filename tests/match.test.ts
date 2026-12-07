@@ -105,6 +105,12 @@ describe('matchTitle', () => {
     expect(r.confidence).toBeLessThan(0.95);
   });
 
+  it('never rates a film on the part before the colon, unless the year fits', async () => {
+    const query = { title: 'Interstellar: Another Story', altTitles: [], type: 'movie' as const };
+    expect(await matchTitle(query, DB)).toMatchObject({ method: 'beforeColon', confident: false });
+    expect(await matchTitle({ ...query, year: 2000 }, DB)).toMatchObject({ confident: true });
+  });
+
   it('drops a "First Last’s" credit prefix', async () => {
     const r = await matchTitle(
       { title: "Guy Ritchie's The Covenant", altTitles: [], type: 'movie' },

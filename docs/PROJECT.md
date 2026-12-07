@@ -24,7 +24,7 @@ What I want, while browsing a catalog:
 
 - See the IMDb rating + number of votes on every tile.
 - See at a glance which titles I've already watched (dimmed / ✓ badge).
-- Works on Netflix, Prime Video and Disney+, in Opera GX (Chromium).
+- Works on Netflix, Prime Video and Disney+, in Chromium browsers (including Opera GX).
 
 ---
 

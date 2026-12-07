@@ -11,7 +11,7 @@ import { normalizeTitle } from '@/shared/normalize';
  */
 
 /** Bump when the rules below change in a way that changes results. */
-export const MATCHER_VERSION = 1;
+export const MATCHER_VERSION = 2; // 2: half a film's name is never enough (2026-12-07)
 
 /** At or above this, the rating is shown as a fact. Below it: `IMDb ?`. */
 export const CONFIDENT = 0.7;
@@ -62,6 +62,11 @@ export function variantsOf(query: MatchQuery): Variant[] {
   const credit = CREDIT_PREFIX.exec(t);
   if (credit) out.push({ text: credit[1]!, method: 'noCredit', penalty: 0.1 });
 
+  // "Lord of the Rings: The Two Towers" <-> "The Lord of the Rings: The Two Towers"
+  if (/^the\s/i.test(t))
+    out.push({ text: t.replace(/^the\s+/i, ''), method: 'article', penalty: 0.15 });
+  else out.push({ text: `The ${t}`, method: 'article', penalty: 0.15 });
+
   // "The Continental: From the World of John Wick" -> "The Continental". Not when
   // the dropped part names another work: "Jujutsu Kaisen: … - The Movie" is a
   // film, not the series (a real wrong match on Prime, 2026-11-22).
@@ -69,11 +74,6 @@ export function variantsOf(query: MatchQuery): Variant[] {
   if (colon > 0 && !/\b(movie|film|special)\b/i.test(t.slice(colon))) {
     out.push({ text: t.slice(0, colon), method: 'beforeColon', penalty: 0.2 });
   }
-
-  // "Lord of the Rings: The Two Towers" <-> "The Lord of the Rings: The Two Towers"
-  if (/^the\s/i.test(t))
-    out.push({ text: t.replace(/^the\s+/i, ''), method: 'article', penalty: 0.15 });
-  else out.push({ text: `The ${t}`, method: 'article', penalty: 0.15 });
 
   // Same normalised text twice is the same lookup: keep the first (lowest penalty).
   const seen = new Set<string>();
@@ -110,6 +110,7 @@ function compatible(entry: TitleEntry, query: MatchQuery): boolean {
 const MIN_VOTES_AMONG_SEVERAL = 2000;
 const MIN_VOTES_CHANGED_SPELLING = 1000;
 const LOW_VOTES_CAP = 0.5;
+const HALF_NAME_CAP = 0.5;
 
 /**
  * How sure we are about the most-voted of several same-named candidates.
@@ -181,6 +182,13 @@ async function matchVariants(
     if (entries.length > 1 && best.votes < MIN_VOTES_AMONG_SEVERAL) {
       confidence = Math.min(confidence, LOW_VOTES_CAP);
       reasons.push('few votes among namesakes');
+    }
+    // "Spider-Man: Een nieuw universum" is not "Spider-Man": for a film, the part
+    // before the colon is usually the series of films, not this one. A year that
+    // fits is the only thing that says otherwise.
+    if (variant.method === 'beforeColon' && kindOf(best.typeCode) === 'movie' && !query.year) {
+      confidence = Math.min(confidence, HALF_NAME_CAP);
+      reasons.push('only part of a film title');
     }
     if (variant.penalty && best.votes < MIN_VOTES_CHANGED_SPELLING) {
       confidence = Math.min(confidence, LOW_VOTES_CAP);
