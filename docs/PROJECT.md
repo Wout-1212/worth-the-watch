@@ -166,7 +166,7 @@ Privacy is a **product feature**, not just an implementation detail. The promise
 | Feature | Value | Notes |
 |---|---|---|
 | Season/episode progress, last-watched date, resume info | Medium | Builds on the V1 statuses |
-| **Personal watchlist** | High | Title, year, rating, votes, service where found, date added, status |
+| **Personal watchlist** | High | Title, year, rating, votes, service where found, date added, status. **Built 2026-12-07** (own page, IMDb CSV import, no sync to IMDb; watched titles are hidden, not deleted) |
 | Automatic watched tracking (`<video>` progress + `navigator.mediaSession`) | High | V2, only after manual tracking is proven |
 | **Opt-in Rotten Tomatoes + Metacritic** | Medium | Only route is OMDb with the user's own key (1,000/day, CC BY-NC). Looked up by `tconst`, hover card only, cached ~30 days (§15.1) |
 | TMDB score / MDBList | Low | Evaluate after OMDb option; TMDB needs attribution, MDBList terms unverified |
@@ -556,7 +556,8 @@ The diagnostic match fields (`matchMethod`, `titleMatched`, `yearMatched`) expla
 | Settings | `chrome.storage.local` → `settings` | Yes |
 | Active profile | `chrome.storage.local` → `activeProfile` | Yes (so the same person is selected after a restore) |
 | Match corrections | `wtw-user` → `matches` *(not built yet)* | Yes, when it exists |
-| Watchlist, "seen in catalog", new-season state | *(not built yet)* | Decide when each is built |
+| Watchlist | `wtw-user` DB, `watchlist` table (per viewer profile) | Built 2026-12-07 |
+| "Seen in catalog", new-season state | *(not built yet)* | Decide when each is built |
 | IMDb data | `wtw-imdb` | **No**: public, ~300 MB, rebuilt with one click |
 | Caches, build status, `watchedRevision` | memory / `chrome.storage.local` | **No**: runtime state |
 

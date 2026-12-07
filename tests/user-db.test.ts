@@ -142,10 +142,11 @@ describe('user database upgrade 1 -> 2 (match fixes)', () => {
     v1.close();
 
     await userDb.open(); // runs the upgrade
-    expect(userDb.verno).toBe(2);
+    expect(userDb.verno).toBe(3);
     expect(await userDb.profiles.get('default')).toMatchObject({ name: 'Me' });
     expect(await getStatuses('default', ['tt0903747'])).toEqual({ tt0903747: 'watched' });
     expect(await userDb.matches.count()).toBe(0); // the new table is there and usable
+    expect(await userDb.watchlist.count()).toBe(0);
   });
 });
 

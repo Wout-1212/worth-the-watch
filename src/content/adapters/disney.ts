@@ -1,5 +1,6 @@
 import { createDisneyCatalog, READY_MESSAGE, validTitles, type DisneyCatalog } from './disney-data';
 import { parseCardLabel, parseDisneyTitle } from './disney-title';
+import { pageLink } from './links';
 import type { DetailInfo, SiteAdapter, TileInfo } from './types';
 
 /**
@@ -83,6 +84,10 @@ export function createDisneyAdapter(catalog: DisneyCatalog = createDisneyCatalog
     // Disney+ puts its own badges ("badge-slot-2") on the artwork too; the
     // corner is checked live (docs/ADAPTERS.md).
     badgePosition: 'top-left',
+
+    titleUrl(tile) {
+      return pageLink(tile.element, tile.element.getAttribute('href'));
+    },
 
     // Rows are virtualised: a card element can be reused for another title.
     observedAttributes: ['data-item-id', 'aria-label'],

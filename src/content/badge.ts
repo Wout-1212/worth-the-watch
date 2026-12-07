@@ -21,6 +21,8 @@ export interface BadgeView {
   href: string | null;
   /** The viewer's status, shown as an icon (only on confident matches, in tracking mode). */
   status: WatchStatus | null;
+  /** On the watchlist and still to watch: shown as a bookmark. */
+  listed: boolean;
   /** Dim the artwork (Watched / Not interested, when the setting is on). */
   dim: boolean;
 }
@@ -45,6 +47,7 @@ export type BadgeMessage =
   | 'badgeTooltipLowVotes'
   | 'badgeTooltipUncertain'
   | 'badgeTooltipNoReliableMatch'
+  | 'badgeOnWatchlist'
   | StatusMessage;
 
 /**
@@ -75,6 +78,7 @@ const HIDDEN: BadgeView = {
   tooltip: '',
   href: null,
   status: null,
+  listed: false,
   dim: false,
 };
 
@@ -89,12 +93,14 @@ export function canHaveStatus(
  * @param siteTitle The title as the streaming site shows it: an uncertain
  *   badge searches IMDb for that, not for our (possibly wrong) guess.
  * @param status The viewer's status for the matched title, if any.
+ * @param onList Whether the matched title is on the viewer's watchlist.
  */
 export function badgeView(
   result: TileLookup,
   { minVotes, locale, tracking, dimWatched, t }: BadgeOptions,
   siteTitle?: string,
   status?: WatchStatus,
+  onList = false,
 ): BadgeView {
   if (result.state !== 'rated' && result.state !== 'uncertain') return HIDDEN;
   const m = result.match;
@@ -121,11 +127,14 @@ export function badgeView(
           : t('badgeTooltipUncertain', [m.title, year, rating]),
       href: `${IMDB}/find/?q=${encodeURIComponent(search)}&s=tt`,
       status: null,
+      listed: false,
       dim: false,
     };
   }
   const low = m.votes < minVotes;
   const shown = tracking && status ? status : null;
+  // Once watched (or not wanted), it's no longer something to watch.
+  const listed = tracking && onList && shown !== 'watched' && shown !== 'not_interested';
   const tooltip = t(low ? 'badgeTooltipLowVotes' : 'badgeTooltipRated', [
     m.title,
     year,
@@ -136,9 +145,14 @@ export function badgeView(
     variant: low ? 'lowVotes' : 'rated',
     label: rating,
     votes: votesShort,
-    tooltip: shown ? `${t(STATUS_MESSAGE[shown])} · ${tooltip}` : tooltip,
+    tooltip: [
+      ...(shown ? [t(STATUS_MESSAGE[shown])] : []),
+      ...(listed ? [t('badgeOnWatchlist')] : []),
+      tooltip,
+    ].join(' · '),
     href: `${IMDB}/title/${m.tconst}/`,
     status: shown,
+    listed,
     dim: dimWatched && (shown === 'watched' || shown === 'not_interested'),
   };
 }
@@ -176,6 +190,8 @@ const CSS = `
 .status.watched { color: #4ade80; }
 .status.watching { color: #60a5fa; }
 .status.not_interested { color: #a1a1aa; }
+.listed { width: 7px; height: 10px; background: #f5c518; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%); }
+.listed[hidden] { display: none; }
 .star { color: #f5c518; }
 .votes { color: #d4d4d8; font-weight: 500; }
 .lowVotes { color: #a1a1aa; }
@@ -221,6 +237,9 @@ function createHost(doc: Document): HTMLElement {
   const status = doc.createElement('span');
   status.className = 'status';
   status.setAttribute('aria-hidden', 'true'); // the aria-label names the status
+  const listed = doc.createElement('span');
+  listed.className = 'listed';
+  listed.setAttribute('aria-hidden', 'true');
   const star = doc.createElement('span');
   star.className = 'star';
   star.textContent = '★';
@@ -233,7 +252,7 @@ function createHost(doc: Document): HTMLElement {
   open.className = 'open';
   open.setAttribute('aria-hidden', 'true');
   open.textContent = '↗';
-  badge.append(status, star, label, votes, open);
+  badge.append(status, listed, star, label, votes, open);
   shadow.append(style, badge);
 
   for (const type of SWALLOWED) {
@@ -314,6 +333,7 @@ export function renderBadge(
   const status = badge.querySelector('.status')!;
   status.className = `status ${view.status ?? ''}`.trim();
   status.textContent = view.status ? STATUS_ICON[view.status] : '';
+  badge.querySelector<HTMLElement>('.listed')!.hidden = !view.listed;
   badge.querySelector('.label')!.textContent = view.label;
   badge.querySelector('.votes')!.textContent = view.votes ? `· ${view.votes}` : '';
   // No `title`: the browser's tooltip would cover the hover card, which shows the same.

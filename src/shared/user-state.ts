@@ -14,7 +14,7 @@ export const activeProfile = storage.defineItem<string>('local:activeProfile', {
 });
 
 /**
- * Bumped by the background after every status change. Content scripts watch
+ * Bumped after every status or watchlist change. Content scripts watch
  * it and re-fetch their statuses, so a status set in one tab shows up in the
  * others without a `tabs` permission or a broadcast to every tab.
  */

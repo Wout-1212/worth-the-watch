@@ -51,6 +51,8 @@ export interface SiteAdapter {
    * another title; the page watcher rescans when they change.
    */
   observedAttributes?: string[];
+  /** The title's own page on the service (the watchlist links back to it). */
+  titleUrl?(tile: TileInfo): string | undefined;
   /** The service's watch-history page, if it has one we can read. */
   history?: HistorySource;
   /**

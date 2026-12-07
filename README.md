@@ -11,6 +11,7 @@ Free, local-first, no account.
 
 - Shows the IMDb rating and vote count on every browse tile of **Netflix, Prime Video and Disney+**, with `IMDb ?` when a match is uncertain. Click the badge to open IMDb.
 - Hover the badge for details (title, year, type, runtime, genres, votes) and to mark the title **Watching / Watched / Not interested**. Statuses also fill in by themselves: from "Continue watching", from the Netflix and Prime watch history (you choose what is imported; Netflix's history file works too), and from the progress a title's detail page shows (series episodes, films). Watched and Not interested tiles are dimmed. Statuses are kept per viewer profile (managing profiles comes next).
+- **Watchlist:** add a title from the hover card (a bookmark then shows on its tiles). The watchlist page sorts and filters it, links back to the service where you found it, and imports your IMDb watchlist from its CSV export. Watched titles drop out of view. There is no sync back to IMDb.
 - Keeps your data in your browser. No account, no analytics. IMDb's public data is downloaded from IMDb into your browser when you ask for it, then updates itself once a week in the background (or monthly, or never: your choice in the dashboard).
 
 Full project brief, research, scope and roadmap: [`docs/PROJECT.md`](docs/PROJECT.md)

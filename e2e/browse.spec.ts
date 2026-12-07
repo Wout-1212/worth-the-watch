@@ -1,51 +1,6 @@
 import { readFileSync } from 'node:fs';
-import type { Locator, Page } from '@playwright/test';
 import { expect, openPopup, test } from './harness';
-
-/**
- * Point at the badge until its card is open. The card closes on any scroll, so
- * the badge is first brought to the middle of the screen and the page given time
- * to report that scroll. (Saved pages have no styling: badges can end up at the
- * very edge, where pointing at them scrolls again.)
- */
-async function openCard(page: Page, badge: Locator): Promise<Locator> {
-  const watched = page.locator('.wtw-card-host button[data-status="watched"]');
-  await expect(async () => {
-    await page.mouse.move(0, 0);
-    await badge.evaluate(async (element) => {
-      element.scrollIntoView({ block: 'center', inline: 'center' });
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-    });
-    await badge.hover();
-    await expect(watched).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
-  return watched;
-}
-
-/**
- * The saved pages have no styling, so tiles have no size of their own. Give every
- * tile a card-sized box, like on the real sites.
- */
-const TILE_CSS = `<style>
-  a[data-uia="standard-card"], article[data-testid="card"], a[data-testid="set-item"] {
-    display: inline-block; position: relative; overflow: hidden; vertical-align: top;
-    width: 240px; height: 135px; margin: 8px;
-  }
-</style>`;
-
-/**
- * Click with the mouse, where the button is. `click()` retries a moving target
- * (the card fades in) by scrolling the page, which closes the card; a person's
- * click never scrolls.
- */
-async function clickInCard(page: Page, button: Locator): Promise<void> {
-  await button.evaluate((element) => {
-    const root = element.getRootNode() as ShadowRoot;
-    return Promise.all(root.getAnimations().map((animation) => animation.finished));
-  });
-  const box = (await button.boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-}
+import { clickInCard, openCard, TILE_CSS } from './card';
 
 /** The three browse pages, from the same saved pages the adapter tests use. */
 const SITES = [
@@ -55,6 +10,7 @@ const SITES = [
     fixture: 'netflix/browse.html',
     tile: 'a[aria-label="Friends"]',
     rating: '7.1',
+    titlePage: 'https://www.netflix.com/',
   },
   {
     name: 'Prime Video',
@@ -62,6 +18,7 @@ const SITES = [
     fixture: 'prime/home-page.html',
     tile: 'article[data-card-title^="Gangs of London"]',
     rating: '7.3',
+    titlePage: 'https://www.primevideo.com/',
   },
   {
     name: 'Disney+',
@@ -69,10 +26,11 @@ const SITES = [
     fixture: 'disney/home-page.html',
     tile: 'a[data-testid="set-item"][aria-label^="Happy Feet"]',
     rating: '7.4',
+    titlePage: 'https://www.disneyplus.com/',
   },
 ];
 
-for (const { name, url, fixture, tile, rating } of SITES) {
+for (const { name, url, fixture, tile, rating, titlePage } of SITES) {
   test(`${name}: badge, hover card and a status that survives a reload`, async ({
     context,
     extensionId,
@@ -91,6 +49,15 @@ for (const { name, url, fixture, tile, rating } of SITES) {
     await expect(badge).toBeVisible();
 
     const watched = await openCard(page, badge);
+    // The watchlist links back to the title's page on this service.
+    await clickInCard(page, page.locator('.wtw-card-host button[data-action="watchlist"]'));
+    const list = await context.newPage();
+    await list.goto(`chrome-extension://${extensionId}/watchlist.html`);
+    const link = list.getByRole('link', { name: `Open on ${name}` });
+    await expect(link).toHaveAttribute('href', new RegExp(`^${titlePage}.*(title|detail|entity)`));
+    await list.close();
+
+    await openCard(page, badge);
     await clickInCard(page, watched);
     await expect(watched).toHaveAttribute('aria-pressed', 'true');
 

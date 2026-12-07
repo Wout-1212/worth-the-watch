@@ -8,7 +8,7 @@ import { activeProfile, watchedRevision } from '@/shared/user-state';
  * profile itself, so content scripts never decide whose data they touch.
  */
 
-async function profileId(): Promise<string> {
+export async function profileId(): Promise<string> {
   const id = await activeProfile.getValue();
   // Until viewer profiles get their UI there is only the default profile.
   if (id === 'default') await ensureDefaultProfile(i18n.t('profileDefaultName'));
@@ -50,6 +50,6 @@ export async function applyAutoStatuses(changes: AutoStatusChange[]): Promise<nu
   return changed;
 }
 
-async function bumpRevision(): Promise<void> {
+export async function bumpRevision(): Promise<void> {
   await watchedRevision.setValue((await watchedRevision.getValue()) + 1);
 }

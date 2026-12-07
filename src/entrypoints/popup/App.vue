@@ -5,7 +5,7 @@ import { i18n } from '#i18n';
 import { useDataset } from '@/composables/useDataset';
 import { UI_LOCALE } from '@/shared/locale';
 import { useSettings } from '@/composables/useSettings';
-import { countByStatus } from '@/db/user';
+import { countByStatus, getStatuses, getWatchlist } from '@/db/user';
 import { buildLabel } from '@/shared/build-info';
 import { relativeTime } from '@/shared/relative-time';
 import { activeProfile } from '@/shared/user-state';
@@ -17,9 +17,18 @@ const { info, building, percent } = useDataset();
 // Extension pages share the extension's origin, so the popup reads the user
 // database directly (content scripts have to ask the background).
 const counts = ref<Awaited<ReturnType<typeof countByStatus>> | null>(null);
+const toWatch = ref(0);
 onMounted(async () => {
-  counts.value = await countByStatus(await activeProfile.getValue());
+  const profile = await activeProfile.getValue();
+  counts.value = await countByStatus(profile);
+  const ids = (await getWatchlist(profile)).map((item) => item.tconst);
+  const statuses = await getStatuses(profile, ids);
+  toWatch.value = ids.filter((id) => (statuses[id] ?? 'watching') === 'watching').length;
 });
+
+function openWatchlist(): void {
+  void browser.tabs.create({ url: browser.runtime.getURL('/watchlist.html') });
+}
 
 const modeLabel = computed(() =>
   settings.value.mode === 'ratings' ? i18n.t('modeRatings') : i18n.t('modeRatingsAndTracking'),
@@ -59,7 +68,10 @@ function openSetup(): void {
       <button v-if="!info && !building" type="button" @click="openSetup">
         {{ i18n.t('popupSetUp') }}
       </button>
-      <button type="button" :class="{ secondary: !info && !building }" @click="openDashboard">
+      <button v-if="settings.mode === 'ratingsAndTracking'" type="button" @click="openWatchlist">
+        {{ i18n.t('popupWatchlist', [String(toWatch)]) }}
+      </button>
+      <button type="button" class="secondary" @click="openDashboard">
         {{ i18n.t('popupOpenDashboard') }}
       </button>
     </p>

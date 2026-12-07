@@ -56,6 +56,17 @@ describe('hoverCardView', () => {
     ]);
   });
 
+  it('offers the watchlist only for a confident match in tracking mode', () => {
+    expect(hoverCardView(rated, undefined, options)!.watchlist).toEqual({
+      active: false,
+      label: 'cardWatchlistAdd()',
+    });
+    expect(hoverCardView(rated, undefined, options, '', true)!.watchlist?.active).toBe(true);
+    expect(hoverCardView(uncertain, undefined, options)!.watchlist).toBeNull();
+    expect(hoverCardView(weak, undefined, options)!.watchlist).toBeNull();
+    expect(hoverCardView(rated, undefined, { ...options, tracking: false })!.watchlist).toBeNull();
+  });
+
   it('leaves out unknown runtime and genres', () => {
     const bare = { ...rated, match: { ...match, runtime: 0, genres: [] } } as TileLookup;
     expect(hoverCardView(bare, undefined, options)!.details).toEqual(['cardMovie()']);
@@ -133,6 +144,8 @@ describe('startHoverCard', () => {
       options: () => options,
       statusOf: (tc) => statuses.get(tc),
       setStatus,
+      listedOf: () => false,
+      setListed: vi.fn(async () => {}),
       previewMatch,
       saveMatch,
       clearMatch,

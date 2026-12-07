@@ -18,6 +18,7 @@ import { onInstall } from '@/background/install';
 import { lookupTiles, previewTitle } from '@/background/lookup';
 import { clearMatchFix, saveMatchFix } from '@/background/match-fixes';
 import { applyAutoStatuses, getTileStatuses, setTileStatus } from '@/background/watched';
+import { getTileListed, setTileListed } from '@/background/watchlist';
 import { datasetStatus } from '@/shared/dataset-status';
 import { onMessage } from '@/shared/messaging';
 
@@ -33,6 +34,8 @@ export default defineBackground(() => {
   onMessage('status:get', ({ data }) => getTileStatuses(data));
   onMessage('status:set', ({ data }) => setTileStatus(data));
   onMessage('status:auto', ({ data }) => applyAutoStatuses(data));
+  onMessage('watchlist:get', ({ data }) => getTileListed(data));
+  onMessage('watchlist:set', ({ data }) => setTileListed(data));
   onMessage('match:preview', ({ data }) => previewTitle(data));
   onMessage('match:set', ({ data }) => saveMatchFix(data));
   onMessage('match:clear', ({ data }) => clearMatchFix(data));

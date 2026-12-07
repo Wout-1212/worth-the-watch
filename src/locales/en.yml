@@ -72,6 +72,37 @@ cardNoReliableMatch: No reliable IMDb match
 cardOpenImdb: Open on IMDb
 cardSearchImdb: Search IMDb
 cardStatusClear: Click again to clear
+cardWatchlistAdd: Add to watchlist
+cardWatchlistOn: On your watchlist
+cardWatchlistRemove: Click to remove
+badgeOnWatchlist: On your watchlist
+
+watchlistTitle: Watchlist
+watchlistEmpty: Nothing here yet. Hover a rating on a streaming site and click "Add to watchlist".
+watchlistNoMatches: Nothing on your watchlist fits these filters.
+watchlistCount: '$1 shown · $2 on your watchlist'
+watchlistSort: Sort by
+watchlistSortRating: Rating
+watchlistSortAdded: Date added
+watchlistSortTitle: Title
+watchlistType: Type
+watchlistTypeAll: Movies and series
+watchlistTypeMovie: Movies
+watchlistTypeSeries: Series
+watchlistService: Found on
+watchlistServiceAll: Anywhere
+watchlistShowSeen: Show watched and not interested
+watchlistNoRating: No rating
+watchlistOpenOn: 'Open on $1'
+watchlistRemove: Remove
+watchlistImportHeading: Import your IMDb watchlist
+watchlistImportHint: On IMDb, open your watchlist and choose Export, download the CSV file and choose it here. The file is only read in this browser.
+watchlistImportButton: Choose the file
+watchlistImportDone: '$1 added · $2 already on your list.'
+watchlistImportBad: That isn't an IMDb export (there's no "Const" column).
+watchlistImportUndo: Undo this import
+watchlistImportUndone: Import undone.
+popupWatchlist: 'Watchlist ($1)'
 
 # Name of the viewer profile everything belongs to until profiles can be managed.
 profileDefaultName: Me
@@ -148,7 +179,7 @@ welcomeTitle: Welcome to Worth The Watch
 welcomeTagline: IMDb ratings and your watched status, right on the streaming tiles.
 welcomeWhatHeading: What it does
 welcomeWhatRatings: Shows the IMDb rating and vote count on every tile of Netflix, Prime Video and Disney+.
-welcomeWhatHover: Hover a rating for details, and mark titles as Watching, Watched or Not interested.
+welcomeWhatHover: Hover a rating for details, mark titles as Watching, Watched or Not interested, and keep a watchlist.
 welcomeWhatHistory: Imports what you've watched from the Netflix and Prime Video watch-history pages.
 welcomeStoredHeading: What's stored where
 welcomeStoredImdb: "IMDb's public data is downloaded from IMDb into this browser, and updates itself once a week."

@@ -6,6 +6,7 @@ Worth The Watch is a free browser extension that shows IMDb ratings and your wat
 
 - **IMDb's public data** (titles, ratings, vote counts, seasons): downloaded from IMDb, kept in your browser's storage.
 - **Your statuses** (Watching, Watched, Not interested), including the ones imported from the Netflix and Prime Video watch-history pages and those set from "Continue watching".
+- **Your watchlist**: the titles, when you added them, and for each the service you found it on with the address of its page there. An IMDb export you choose is read inside your browser; nothing is sent to or changed on your IMDb account.
 - **Titles you left out of a history import**, so they aren't ticked again next time.
 - **Your match fixes** ("this tile is that IMDb title", "not on IMDb").
 - **Your settings**, and the **name of your own streaming profile** (for example your Prime Video profile name). The name keeps someone else's viewing on this computer out of your list.

@@ -57,6 +57,19 @@ export interface StatusChange {
   serviceId?: string;
 }
 
+/** Put a title on the watchlist (`on`), or take it off. */
+export interface WatchlistChange {
+  tconst: string;
+  on: boolean;
+  title: string;
+  year: number;
+  kind: 'movie' | 'series';
+  service: StreamingService;
+  serviceId?: string;
+  /** The title's page on that service. */
+  url?: string;
+}
+
 /** A status the extension detected itself (never overrides a manual one, see setStatus). */
 export interface AutoStatusChange extends StatusChange {
   status: WatchStatus;

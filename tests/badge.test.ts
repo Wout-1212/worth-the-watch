@@ -41,8 +41,20 @@ describe('badgeView', () => {
       tooltip: 'badgeTooltipRated(Interstellar,2014,8.7,2,637,300)',
       href: 'https://www.imdb.com/title/tt0816692/',
       status: null,
+      listed: false,
       dim: false,
     });
+  });
+
+  it('marks a title on the watchlist until it is watched, in tracking mode', () => {
+    const view = badgeView(rated, options, '', undefined, true);
+    expect(view).toMatchObject({ listed: true, dim: false });
+    expect(view.tooltip.startsWith('badgeOnWatchlist() · ')).toBe(true);
+    expect(badgeView(rated, options, '', 'watching', true).listed).toBe(true);
+    expect(badgeView(rated, options, '', 'watched', true).listed).toBe(false);
+    expect(badgeView(rated, { ...options, tracking: false }, '', undefined, true).listed).toBe(
+      false,
+    );
   });
 
   it('shows the status and dims Watched and Not interested, not Watching', () => {

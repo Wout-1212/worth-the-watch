@@ -7,6 +7,7 @@ import type {
   StatusChange,
   TileLookup,
   TileQuery,
+  WatchlistChange,
   WatchStatus,
 } from './lookup-types';
 
@@ -19,6 +20,7 @@ import type {
  *   offscreen ──build:event──▶ background (writes datasetStatus)
  *   content script ──tiles:lookup──▶ background (matcher + IMDb DB) ──▶ answers
  *   content script ──status:get/set──▶ background (user DB, active profile)
+ *   content script ──watchlist:get/set──▶ background (user DB, active profile)
  *   content script / dashboard ──match:preview/set/clear──▶ background (match fixes)
  */
 interface ProtocolMap {
@@ -28,6 +30,9 @@ interface ProtocolMap {
   'status:set'(change: StatusChange): void;
   /** Detected statuses (progress bars, history import); answers how many actually changed. */
   'status:auto'(changes: AutoStatusChange[]): number;
+  /** Which of these IMDb ids are on the active profile's watchlist. */
+  'watchlist:get'(tconsts: string[]): string[];
+  'watchlist:set'(change: WatchlistChange): void;
   /** The title an IMDb id points to (in the local data), to preview a match fix. */
   'match:preview'(tconst: string): MatchedTitle | null;
   'match:set'(fix: MatchFixRequest): void;

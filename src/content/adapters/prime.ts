@@ -1,3 +1,4 @@
+import { pageLink } from './links';
 import { primeHistory } from './prime-history';
 import { parsePrimeTitle } from './prime-title';
 import type { DetailInfo, SiteAdapter, TileInfo } from './types';
@@ -187,6 +188,11 @@ export const primeAdapter: SiteAdapter = {
   // Prime puts its own labels ("TRENDING", "TOP 10", "TOP DRAMA") top-right
   // and its logo bottom-right; top-left is free (checked live 2026-11-22).
   badgePosition: 'top-left',
+
+  titleUrl(tile) {
+    const link = tile.element.querySelector('a[href*="/detail/"]');
+    return pageLink(tile.element, link?.getAttribute('href'));
+  },
 
   observedAttributes: ['data-card-title', 'href'],
 

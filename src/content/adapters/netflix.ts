@@ -199,6 +199,10 @@ export const netflixAdapter: SiteAdapter = {
   badgePosition: 'top-left',
 
   // Rows are virtualised: Netflix reuses tile elements for other titles.
+  titleUrl(tile) {
+    return tile.serviceId ? `https://www.netflix.com/title/${tile.serviceId}` : undefined;
+  },
+
   observedAttributes: ['href', 'aria-label'],
 
   // The title lightbox: title, kind, and how far you got. A film: the bar's

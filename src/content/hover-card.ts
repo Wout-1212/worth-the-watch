@@ -4,6 +4,7 @@ import type {
   MatchFixRequest,
   StatusChange,
   TileLookup,
+  WatchlistChange,
   WatchStatus,
 } from '@/shared/lookup-types';
 import { WATCH_STATUSES } from '@/shared/lookup-types';
@@ -39,6 +40,9 @@ export type CardMessage =
   | 'cardOpenImdb'
   | 'cardSearchImdb'
   | 'cardStatusClear'
+  | 'cardWatchlistAdd'
+  | 'cardWatchlistOn'
+  | 'cardWatchlistRemove'
   | 'cardConfirmGuess'
   | 'cardFixMatch'
   | 'cardNotOnImdb'
@@ -77,6 +81,8 @@ export interface CardView {
   link: { href: string; label: string };
   /** `null`: no status buttons (uncertain match, or ratings-only mode). */
   statuses: CardStatusButton[] | null;
+  /** The watchlist button; `null` under the same conditions as the statuses. */
+  watchlist: { active: boolean; label: string } | null;
   /**
    * Match-fix actions: `confirm` (a guess: "yes, that's it", fix, not on IMDb),
    * `fixOnly` (no usable guess: fix, not on IMDb), `wrong` (a confident match:
@@ -97,6 +103,7 @@ export function hoverCardView(
   status: WatchStatus | undefined,
   { locale, tracking, t }: CardOptions,
   siteTitle?: string,
+  listed = false,
 ): CardView | null {
   if (result.state !== 'rated' && result.state !== 'uncertain') return null;
   const m = result.match;
@@ -111,6 +118,7 @@ export function hoverCardView(
       rating: '',
       link: search,
       statuses: null,
+      watchlist: null,
       fix: 'fixOnly',
     };
   }
@@ -135,6 +143,7 @@ export function hoverCardView(
       rating,
       link: search,
       statuses: null,
+      watchlist: null,
       fix: 'confirm',
     };
   }
@@ -150,6 +159,9 @@ export function hoverCardView(
           label: t(STATUS_MESSAGE[s]),
           active: s === status,
         }))
+      : null,
+    watchlist: tracking
+      ? { active: listed, label: t(listed ? 'cardWatchlistOn' : 'cardWatchlistAdd') }
       : null,
     fix: result.fixed ? 'fixed' : 'wrong',
   };
@@ -173,6 +185,8 @@ export interface CardContext {
   type?: 'movie' | 'series';
   service: ServiceId;
   serviceId?: string;
+  /** The title's page on the service, for the watchlist. */
+  url?: string;
 }
 
 /** The "paste the right IMDb link" form, while it's open. */
@@ -189,6 +203,8 @@ export interface HoverCardOptions {
   options: () => CardOptions;
   statusOf: (tconst: string) => WatchStatus | undefined;
   setStatus: (change: StatusChange) => Promise<void>;
+  listedOf: (tconst: string) => boolean;
+  setListed: (change: WatchlistChange) => Promise<void>;
   /** What an IMDb id points to (local data); null = not in it. */
   previewMatch: (tconst: string) => Promise<MatchedTitle | null>;
   saveMatch: (fix: MatchFixRequest) => Promise<void>;
@@ -271,6 +287,8 @@ export function startHoverCard({
   options,
   statusOf,
   setStatus,
+  listedOf,
+  setListed,
   previewMatch,
   saveMatch,
   clearMatch,
@@ -435,6 +453,18 @@ export function startHoverCard({
       clearMatch(matchFixKey(ctx.service, ctx.type, ctx.siteTitle)).catch(
         fail('undoing the match'),
       );
+    } else if (action === 'watchlist' && canHaveStatus(ctx.result)) {
+      const { tconst, title, year, kind } = ctx.result.match;
+      setListed({
+        tconst,
+        on: !listedOf(tconst),
+        title,
+        year,
+        kind,
+        service: ctx.service,
+        ...(ctx.serviceId && { serviceId: ctx.serviceId }),
+        ...(ctx.url && { url: ctx.url }),
+      }).catch(fail('saving the watchlist'));
     } else if (action === 'status' && canHaveStatus(ctx.result)) {
       const status = target.dataset.status as WatchStatus;
       const tconst = ctx.result.match.tconst;
@@ -477,6 +507,7 @@ export function startHoverCard({
         canHaveStatus(ctx.result) ? statusOf(ctx.result.match.tconst) : undefined,
         options(),
         ctx.siteTitle,
+        canHaveStatus(ctx.result) && listedOf(ctx.result.match.tconst),
       );
     if (!view || !badgeHost.isConnected) return false;
     const h = ensureHost();
@@ -697,6 +728,16 @@ function renderCard(
       button.title = s.active ? t('cardStatusClear') : s.label;
       row.append(button);
     }
+    card.append(row);
+  }
+  if (view.watchlist) {
+    const row = el('div', 'actions');
+    const toggle = el('button', '', `${view.watchlist.active ? '✓' : '+'} ${view.watchlist.label}`);
+    toggle.type = 'button';
+    toggle.dataset.action = 'watchlist';
+    toggle.setAttribute('aria-pressed', String(view.watchlist.active));
+    if (view.watchlist.active) toggle.title = t('cardWatchlistRemove');
+    row.append(toggle);
     card.append(row);
   }
   const button = (label: string, action: string, cls = '') => {

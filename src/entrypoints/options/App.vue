@@ -109,6 +109,9 @@ const profileRows = () =>
     <MatchFixesCard />
 
     <footer class="credits">
+      <p v-if="settings.mode === 'ratingsAndTracking'">
+        <a href="/watchlist.html">{{ i18n.t('watchlistTitle') }}</a>
+      </p>
       <p>
         <a href="/welcome.html">{{ i18n.t('dashboardSetupGuide') }}</a>
       </p>

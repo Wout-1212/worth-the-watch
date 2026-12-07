@@ -49,10 +49,34 @@ export interface MatchFixRecord {
   updatedAt: number;
 }
 
+/**
+ * A title the viewer wants to watch. Title, year and kind are kept so the list
+ * still reads without the IMDb data; rating and votes are always read live.
+ * Watched titles stay stored (the list hides them), so nothing automatic can
+ * throw away something you added.
+ */
+export interface WatchlistRecord {
+  /** `${profileId}:${tconst}` */
+  key: string;
+  profileId: string;
+  tconst: string;
+  title: string;
+  /** 0 when unknown. */
+  year: number;
+  kind: 'movie' | 'series';
+  addedAt: number;
+  source: 'manual' | 'imdbCsv';
+  /** Where you found it, with the title's page there. */
+  service?: StreamingService;
+  serviceId?: string;
+  url?: string;
+}
+
 class UserDatabase extends Dexie {
   profiles!: Table<ProfileRecord, string>;
   watched!: Table<WatchedRecord, string>;
   matches!: Table<MatchFixRecord, string>;
+  watchlist!: Table<WatchlistRecord, string>;
 
   constructor() {
     super('wtw-user');
@@ -63,6 +87,8 @@ class UserDatabase extends Dexie {
     });
     // 2 (2026-11-28): the user's match fixes. Adding a table keeps all existing data.
     this.version(2).stores({ matches: 'key, updatedAt' });
+    // 3 (2026-12-07): the watchlist.
+    this.version(3).stores({ watchlist: 'key, profileId' });
   }
 }
 
@@ -209,4 +235,48 @@ export async function setMatchFix(
 
 export async function removeMatchFix(key: string): Promise<void> {
   await userDb.matches.delete(key);
+}
+
+export type NewWatchlistItem = Omit<WatchlistRecord, 'key' | 'profileId'>;
+
+/** Which of these titles are on the watchlist. */
+export async function getListed(profileId: string, tconsts: readonly string[]): Promise<string[]> {
+  const records = await userDb.watchlist.bulkGet(tconsts.map((t) => keyOf(profileId, t)));
+  return records.flatMap((r) => (r ? [r.tconst] : []));
+}
+
+export async function getWatchlist(profileId: string): Promise<WatchlistRecord[]> {
+  return userDb.watchlist.where('profileId').equals(profileId).toArray();
+}
+
+/**
+ * Add titles; one already on the list keeps its date and where you found it.
+ * Returns the ids actually added.
+ */
+export async function addToWatchlist(
+  profileId: string,
+  items: readonly NewWatchlistItem[],
+): Promise<string[]> {
+  return userDb.transaction('rw', userDb.watchlist, async () => {
+    const listed = new Set(
+      await getListed(
+        profileId,
+        items.map((i) => i.tconst),
+      ),
+    );
+    const fresh = new Map<string, WatchlistRecord>();
+    for (const item of items) {
+      if (listed.has(item.tconst)) continue;
+      fresh.set(item.tconst, { ...item, key: keyOf(profileId, item.tconst), profileId });
+    }
+    await userDb.watchlist.bulkAdd([...fresh.values()]);
+    return [...fresh.keys()];
+  });
+}
+
+export async function removeFromWatchlist(
+  profileId: string,
+  tconsts: readonly string[],
+): Promise<void> {
+  await userDb.watchlist.bulkDelete(tconsts.map((t) => keyOf(profileId, t)));
 }

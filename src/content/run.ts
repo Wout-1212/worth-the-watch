@@ -20,6 +20,7 @@ import { startHoverCard, type CardContext, type CardOptions } from './hover-card
 import { shouldDetectProgress } from './progress';
 import { detailAllowed, detailStatus } from './detail-status';
 import { createStatusStore } from './statuses';
+import { createWatchlistStore } from './watchlist';
 import { startWatcher } from './watcher';
 import { startDevInspect } from './dev-inspect';
 import { startDevRecord } from './dev-record';
@@ -66,6 +67,12 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     fetch: (tconsts) => sendMessage('status:get', tconsts),
     save: (change) => sendMessage('status:set', change),
     saveDetected: (changes) => sendMessage('status:auto', changes),
+    onChange: redraw,
+  });
+
+  const watchlist = createWatchlistStore({
+    fetch: (tconsts) => sendMessage('watchlist:get', tconsts),
+    save: (change) => sendMessage('watchlist:set', change),
     onChange: redraw,
   });
 
@@ -122,12 +129,19 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
       }
       const host = renderBadge(
         anchor,
-        badgeView(result, badgeOptions, tile.title, status),
+        badgeView(
+          result,
+          badgeOptions,
+          tile.title,
+          status,
+          badgeOptions.tracking && canHaveStatus(result) && watchlist.has(result.match.tconst),
+        ),
         adapter.badgePosition,
       );
       if (host) {
         // Where the site's own hover preview lives: the card goes in there.
         const mount = adapter.cardMount?.(tile);
+        const url = adapter.titleUrl?.(tile);
         cardContexts.set(host, {
           result,
           tile: tile.element,
@@ -137,6 +151,7 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
           ...(tile.type && { type: tile.type }),
           service: adapter.service,
           ...(tile.serviceId && { serviceId: tile.serviceId }),
+          ...(url && { url }),
         });
       }
       unrated?.add(tile, result);
@@ -149,6 +164,8 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     options: cardOptions,
     statusOf: (tconst) => statuses.get(tconst),
     setStatus: (change) => statuses.set(change),
+    listedOf: (tconst) => watchlist.has(tconst),
+    setListed: (change) => watchlist.set(change),
     previewMatch: (tconst) => sendMessage('match:preview', tconst),
     saveMatch: (fix) => sendMessage('match:set', fix),
     clearMatch: (key) => sendMessage('match:clear', key),
@@ -214,8 +231,11 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
   void ownStreamingProfiles.getValue().then(applyOwnProfiles);
   const unwatchProfiles = ownStreamingProfiles.watch(applyOwnProfiles);
 
-  // A status changed (in this tab or another one): re-read the statuses on this page.
-  const unwatchRevision = watchedRevision.watch(() => void statuses.refresh());
+  // A status or the watchlist changed (in this tab or another one): re-read them.
+  const unwatchRevision = watchedRevision.watch(() => {
+    void statuses.refresh();
+    void watchlist.refresh();
+  });
 
   // A match was fixed or undone (in this tab or another one): look the tiles up again.
   const unwatchMatches = matchesRevision.watch(() => {
@@ -297,6 +317,7 @@ export function runContent(adapter: SiteAdapter, ctx: ContentScriptContext): voi
     card.stop();
     historyImport?.stop();
     statuses.stop();
+    watchlist.stop();
     clearTimeout(redrawTimer);
     unwatchSettings();
     unwatchRevision();
