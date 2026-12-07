@@ -527,7 +527,7 @@ watched: {
   watchedAt, updatedAt,
   source: 'manual' | 'csv' | 'progressBar' | 'auto' | 'sync',  // 'manual' always wins over automatic sources
 }
-watchlist: { ... }               // later
+watchlist: { key, profileId, tconst, title, year, kind, addedAt, source, service?, serviceId?, url? }
 settings:  { ... }               // see §8.4
 ```
 
@@ -545,7 +545,7 @@ The diagnostic match fields (`matchMethod`, `titleMatched`, `yearMatched`) expla
 
 #### Backup plan (export / import) — planned 2026-11-28, **deferred**
 
-**Not now.** Build it once the user-data schema has settled: after the watchlist decision (match fixes, the `matches` store, are done since 2026-11-28; the viewer-profile UI was dropped). A backup format written before then would need migrating itself. Low priority: switching browser or PC is rare, and the Prime history import already rebuilds most statuses (only manual ones would be lost).
+**Not now, but no longer blocked** (the watchlist was built 2026-12-07; a backup must include its table, as well as `watched` and `matches`). A backup format written before then would need migrating itself. Low priority: switching browser or PC is rare, and the Prime history import already rebuilds most statuses (only manual ones would be lost).
 
 **What goes in the file** (user data only; everything else can be rebuilt):
 
@@ -861,7 +861,7 @@ Don't wait for all three services. Get the Netflix version working as early as p
 | **V1.1** | Prime watch-history import, manual match correction, JSON backup/export, Wikidata ID mapping, auto *Watching* | High |
 | **V1.2** | Disney+ adapter | High |
 | **V1.3** | Netflix adapter + Netflix CSV import | High |
-| **V1.4** | Watchlist + configurable interface (full settings) | High |
+| **V1.4** | Watchlist (done 2026-12-07) + configurable interface (full settings, not built) | High |
 | **V1.5** | Statistics dashboard | Medium |
 | **V2.0** | Automatic watched tracking (playback) + episode progress | High |
 | **V2.1** | Sync, opt-in (Simkl or Trakt — decide then) | Medium |
